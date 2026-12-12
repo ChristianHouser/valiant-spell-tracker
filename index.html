@@ -1425,7 +1425,7 @@ function CharacterDetail({character, onBack, onUpdate}) {
 
       // ── SPELL LIST (flows below the sticky tab bar) ──
       React.createElement('div',{style:{minHeight:'100%'}},
-        subTab==='class'&&React.createElement('div',null,
+        React.createElement('div',{style:{display:subTab==='class'?'':'none'}},
           filteredClass.length===0
             ?React.createElement('div',{style:{textAlign:'center',padding:'60px 24px',color:'var(--text3)',fontSize:'15px'}},cdActiveCount>0?'No spells match the active filters.':'No spells available.')
             :groupByLevel(filteredClass).map(g=>React.createElement('div',{key:g.level},
@@ -1437,7 +1437,7 @@ function CharacterDetail({character, onBack, onUpdate}) {
                   onOpen:()=>setViewingSpell(s)}))
               ))
         ),
-        subTab==='known'&&React.createElement('div',null,
+        React.createElement('div',{style:{display:subTab==='known'?'':'none'}},
           filteredKnown.length===0
             ?React.createElement('div',{style:{textAlign:'center',padding:'60px 24px',color:'var(--text3)',fontSize:'15px'}},cdActiveCount>0?'No spells match the active filters.':'No spells known yet. Go to Class tab to add spells.')
             :groupByLevel(filteredKnown).map(g=>React.createElement('div',{key:g.level},
@@ -1449,7 +1449,7 @@ function CharacterDetail({character, onBack, onUpdate}) {
                   onOpen:()=>setViewingSpell(s)}))
               ))
         ),
-        subTab==='prepared'&&React.createElement('div',null,
+        React.createElement('div',{style:{display:subTab==='prepared'?'':'none'}},
           filteredPrepared.length===0
             ?React.createElement('div',{style:{textAlign:'center',padding:'60px 24px',color:'var(--text3)',fontSize:'15px'}},cdActiveCount>0?'No spells match the active filters.':'No spells prepared yet. Go to Known tab to prepare spells.')
             :groupByLevel(filteredPrepared).map(g=>React.createElement('div',{key:g.level},

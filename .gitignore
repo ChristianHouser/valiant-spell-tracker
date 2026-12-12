@@ -1,0 +1,37 @@
+# Reference books - NEVER commit (copyrighted, reference only)
+*.pdf
+
+# Raw data scratch files
+spells-raw.json
+
+# Build and temporary files
+/dist
+/build
+node_modules/
+/.expo
+/android/build
+/ios/build
+
+# Logs
+*.log
+*.tmp
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
