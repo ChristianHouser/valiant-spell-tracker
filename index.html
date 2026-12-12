@@ -402,7 +402,7 @@ const PAYWALL_REASONS={
   characters:`Free includes ${FREE_LIMITS.characters} character. Pro lets you create as many as you like.`,
   homebrew:`Free includes ${FREE_LIMITS.homebrew} homebrew spells. Pro removes the limit.`,
   filters:'Saving Throw and Casting Time filters are part of Pro.',
-  print:'Advanced print layouts are part of Pro.'
+  print:"Custom fonts, text size, and printing a character's spells in one tap are part of Pro."
 };
 function PaywallModal({reason,onClose}){
   useEffect(()=>pushBack(onClose),[]);
@@ -2231,7 +2231,7 @@ function DesktopApp({dark,themeMode,setThemeMode,search,setSearch,filters,setFil
 // ══════════════════════════════════════════════════════════════
 const CARD_PRESETS = {
   standard:{ label:'Standard', sub:'Poker · 2.5"×3.5"', w:2.5, h:3.5 },
-  detailed:{ label:'Detailed', sub:'Tarot · 2.5"×4"',   w:2.5, h:4.0 },
+  detailed:{ label:'Detailed', sub:'Tall · 2.5"×4"',    w:2.5, h:4.0 },
   maxtext: { label:'Max Text', sub:'Index · 3"×5"',      w:3.0, h:5.0 },
   custom:  { label:'Custom',   sub:'User-defined',        w:2.75,h:4.75},
 };
@@ -2420,6 +2420,31 @@ function drawScrollDivider(doc,x1,x2,y){
   doc.circle(cx,y,0.011,'FD'); doc.circle(cx-0.038,y,0.005,'FD'); doc.circle(cx+0.038,y,0.005,'FD');
 }
 
+// ── Card fonts ─────────────────────────────────────────────────
+// Valiant = Cinzel titles (bundled, OFL) + Times text; Classic = Times; Clean = Helvetica.
+function pdfFont(doc, opts, style, role) {
+  const f = opts.font || 'valiant';
+  if (role === 'title' && f === 'valiant' && opts._cinzel) { doc.setFont('Cinzel', 'bold'); return; }
+  doc.setFont(f === 'clean' ? 'helvetica' : 'times', style);
+}
+let _cinzelB64 = null;
+async function loadCinzelBase64() {
+  if (_cinzelB64) return _cinzelB64;
+  const res = await fetch('fonts/Cinzel-Bold.ttf');
+  if (!res.ok) throw new Error('font ' + res.status);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  _cinzelB64 = btoa(bin);
+  return _cinzelB64;
+}
+function downloadBlob(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
 function drawCardFront(doc, spell, x, y, w, h, opts) {
   const pad = 0.1;
   const seed = hashStrNum(spell.name||'x');
@@ -2457,7 +2482,7 @@ function drawCardFront(doc, spell, x, y, w, h, opts) {
 
   // 4. Spell name
   const titleSize=opts.fontSize==='small'?8:opts.fontSize==='large'?11:opts.fontSize==='medium'?9.5:(w<2.6?8.5:w<3.1?9.5:11);
-  doc.setFont('times','bold'); doc.setFontSize(titleSize); doc.setTextColor(22,15,8);
+  pdfFont(doc,opts,'bold','title'); doc.setFontSize(titleSize); doc.setTextColor(22,15,8);
   const nameLines=doc.splitTextToSize(spell.name,w-pad*2-(sealR*2+0.08));
   doc.text(nameLines[0]||spell.name,x+pad,y+0.195);
 
@@ -2465,7 +2490,7 @@ function drawCardFront(doc, spell, x, y, w, h, opts) {
   const CIRC_WORDS=['Cantrip','1st','2nd','3rd','4th','5th','6th','7th','8th','9th'];
   const circStr=spell.level===0?'cantrip':(CIRC_WORDS[spell.level]||'')+' level';
   const subtitle=circStr+(spell.school?' '+(spell.school||'').toLowerCase():'');
-  doc.setFont('times','italic'); doc.setFontSize(5.5); doc.setTextColor(90,65,35);
+  pdfFont(doc,opts,'italic'); doc.setFontSize(5.5); doc.setTextColor(90,65,35);
   doc.text(subtitle,x+w/2,y+0.285,{align:'center'});
 
   // 6. Top scroll divider
@@ -2489,10 +2514,10 @@ function drawCardFront(doc, spell, x, y, w, h, opts) {
   stats.forEach(({label,val,col,row})=>{
     const cx2=col===0?(x+pad+(midX-x-pad)/2):(midX+(x+w-pad-midX)/2);
     const ty=gridTop+row*rowH;
-    doc.setFont('times','italic'); doc.setFontSize(4.8); doc.setTextColor(105,75,40);
+    pdfFont(doc,opts,'italic'); doc.setFontSize(4.8); doc.setTextColor(105,75,40);
     doc.text(label,cx2,ty+0.09,{align:'center'});
     const valStr=doc.splitTextToSize(val||'\u2014',midX-x-pad-0.05)[0];
-    doc.setFont('times','bold'); doc.setFontSize(w<2.6?5.8:6.5); doc.setTextColor(22,15,8);
+    pdfFont(doc,opts,'bold'); doc.setFontSize(w<2.6?5.8:6.5); doc.setTextColor(22,15,8);
     doc.text(valStr,cx2,ty+rowH*0.76,{align:'center'});
   });
 
@@ -2502,7 +2527,7 @@ function drawCardFront(doc, spell, x, y, w, h, opts) {
 
   // 9. Description
   const descSize=opts.fontSize==='small'?6:opts.fontSize==='large'?8:opts.fontSize==='medium'?7:(w<2.6?6.2:w<3.1?7:8);
-  doc.setFont('times','normal'); doc.setFontSize(descSize); doc.setTextColor(30,22,12);
+  pdfFont(doc,opts,'normal'); doc.setFontSize(descSize); doc.setTextColor(30,22,12);
   const dLh=descSize/72*1.35;
 
   // Material component extraction
@@ -2549,10 +2574,10 @@ function drawCardFront(doc, spell, x, y, w, h, opts) {
         curY+=0.055;
       }
       const hlBody=p.replace(/^At Higher Circles\.?\s*/,'');
-      doc.setFont('times','bolditalic'); doc.setFontSize(descSize); doc.setTextColor(90,65,35);
+      pdfFont(doc,opts,'bolditalic'); doc.setFontSize(descSize); doc.setTextColor(90,65,35);
       const labelW=doc.getTextWidth('At Higher Circles. ');
       if(curY<descBot){ doc.text('At Higher Circles. ',x+pad,curY+descSize/72*0.85); }
-      doc.setFont('times','normal'); doc.setTextColor(30,22,12);
+      pdfFont(doc,opts,'normal'); doc.setTextColor(30,22,12);
       const hlLines=doc.splitTextToSize(hlBody,textW-labelW);
       if(hlLines[0]&&curY<descBot) doc.text(hlLines[0],x+pad+labelW,curY+descSize/72*0.85);
       curY+=dLh;
@@ -2563,7 +2588,7 @@ function drawCardFront(doc, spell, x, y, w, h, opts) {
     // Bullet point
     if(p.startsWith('\u2022 ')||p.startsWith('• ')){
       const btext=p.slice(2);
-      doc.setFont('times','normal'); doc.setFontSize(descSize); doc.setTextColor(90,65,35);
+      pdfFont(doc,opts,'normal'); doc.setFontSize(descSize); doc.setTextColor(90,65,35);
       const diamond='\u25c6 ';
       const dw=doc.getTextWidth(diamond);
       if(curY<descBot) doc.text(diamond,x+pad,curY+descSize/72*0.85);
@@ -2579,7 +2604,7 @@ function drawCardFront(doc, spell, x, y, w, h, opts) {
     const sentCnt=(p.match(/[.!?](?:\s|$)/g)||[]).length;
     if(!flavorDone&&pi===0&&sentCnt<=1){
       flavorDone=true;
-      doc.setFont('times','italic'); doc.setFontSize(descSize); doc.setTextColor(90,65,35);
+      pdfFont(doc,opts,'italic'); doc.setFontSize(descSize); doc.setTextColor(90,65,35);
       const fLines=doc.splitTextToSize(p,textW);
       for(let j=0;j<fLines.length&&curY<descBot;j++){ doc.text(fLines[j],x+pad,curY+descSize/72*0.85); curY+=dLh; }
       curY+=dLh*0.25;
@@ -2587,7 +2612,7 @@ function drawCardFront(doc, spell, x, y, w, h, opts) {
     }
 
     // Normal body paragraph
-    doc.setFont('times','normal'); doc.setFontSize(descSize); doc.setTextColor(30,22,12);
+    pdfFont(doc,opts,'normal'); doc.setFontSize(descSize); doc.setTextColor(30,22,12);
     const pLines=doc.splitTextToSize(p,textW);
     for(let j=0;j<pLines.length&&curY<descBot;j++){ doc.text(pLines[j],x+pad,curY+descSize/72*0.85); curY+=dLh; }
     curY+=dLh*0.15;
@@ -2595,7 +2620,7 @@ function drawCardFront(doc, spell, x, y, w, h, opts) {
 
   // Overflow ellipsis
   if(curY>=descBot&&parasToRender.length>0){
-    doc.setFont('times','normal'); doc.setFontSize(descSize); doc.setTextColor(100,80,50);
+    pdfFont(doc,opts,'normal'); doc.setFontSize(descSize); doc.setTextColor(100,80,50);
     doc.text('\u2026',x+pad,descBot-dLh*0.2+descSize/72*0.85);
   }
 
@@ -2608,7 +2633,7 @@ function drawCardFront(doc, spell, x, y, w, h, opts) {
   if(hasMaterial&&materialText){
     doc.setDrawColor(190,175,150); doc.setLineWidth(0.004);
     doc.line(x+pad,y+h-footerH+0.01,x+w-pad,y+h-footerH+0.01);
-    doc.setFont('times','italic'); doc.setFontSize(5); doc.setTextColor(100,75,45);
+    pdfFont(doc,opts,'italic'); doc.setFontSize(5); doc.setTextColor(100,75,45);
     doc.text('\u2697 '+materialText,x+pad+0.02,y+h-0.06);
   }
 }
@@ -2648,11 +2673,19 @@ function drawCardBack(doc, cls, x, y, w, h) {
 }
 
 // ── PDF Generation ─────────────────────────────────────────────
-function generatePDF(spells, opts) {
-  if (!window.jspdf) { alert('PDF library not loaded. Please check your connection and reload.'); return; }
+async function generatePDF(spells, rawOpts) {
+  if (!window.jspdf) { alert('PDF library not loaded. Please check your connection and reload.'); return null; }
   const { jsPDF } = window.jspdf;
+  let opts = rawOpts;
   const { cols, rows, perPage, startX, startY } = calcLayout(opts.w, opts.h, opts.paper);
   const doc = new jsPDF({ unit:'in', format:opts.paper==='a4'?'a4':'letter', orientation:'portrait' });
+  if ((opts.font || 'valiant') === 'valiant') {
+    try {
+      doc.addFileToVFS('Cinzel-Bold.ttf', await loadCinzelBase64());
+      doc.addFont('Cinzel-Bold.ttf', 'Cinzel', 'bold');
+      opts = { ...opts, _cinzel: true };
+    } catch (e) { /* fall back to Times titles */ }
+  }
 
   const totalPages = Math.ceil(spells.length/perPage);
 
@@ -2683,7 +2716,7 @@ function generatePDF(spells, opts) {
     }
   }
 
-  doc.save('tov-spell-cards.pdf');
+  return { blob: doc.output('blob'), fileName: 'valiant-spell-cards.pdf' };
 }
 
 // ── Live preview card (HTML/React) ─────────────────────────────
@@ -2713,8 +2746,9 @@ function CardPreview({spell,opts}){
   const poly=pts.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ');
   const clipId='tc'+(seed%99999);
 
-  const titleFs=Math.round((opts.fontSize==='small'?8:opts.fontSize==='large'?11:opts.w<2.6?8.5:9.5)*1.2);
-  const descFs=Math.round((opts.w<2.6?6.2:7)*1.25);
+  const titleFs=Math.round((opts.fontSize==='small'?8:opts.fontSize==='large'?11:opts.fontSize==='medium'?9.5:opts.w<2.6?8.5:opts.w<3.1?9.5:11)*1.2);
+  const descFs=Math.round((opts.fontSize==='small'?6:opts.fontSize==='large'?8:opts.fontSize==='medium'?7:opts.w<2.6?6.2:opts.w<3.1?7:8)*1.25);
+  const fontCss=CARD_FONT_CSS[opts.font]||CARD_FONT_CSS.valiant;
   const sealR=Math.round(cw*0.085);
   const compStr=spell.components||'';
   const hasMat=compStr.includes('M');
@@ -2766,12 +2800,12 @@ function CardPreview({spell,opts}){
       clipPath:'url(#'+clipId+')',
       padding:'7px 8px 5px',
       display:'flex',flexDirection:'column',
-      fontFamily:'Georgia,serif',
+      fontFamily:fontCss.body,
       boxSizing:'border-box',
     }},
       // Title + wax seal
       React.createElement('div',{style:{position:'relative',marginBottom:'2px',paddingRight:(sealR*2+4)+'px'}},
-        React.createElement('div',{style:{fontSize:titleFs+'px',fontWeight:700,color:'#160f06',lineHeight:1.15,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},spell.name),
+        React.createElement('div',{style:{fontFamily:fontCss.title,fontSize:titleFs+'px',fontWeight:700,color:'#160f06',lineHeight:1.15,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},spell.name),
         React.createElement('div',{style:{
           position:'absolute',top:0,right:0,
           width:(sealR*2)+'px',height:(sealR*2)+'px',
@@ -2833,247 +2867,265 @@ function savePrintSettings(s) {
   try { localStorage.setItem(PRINT_SETTINGS_KEY, JSON.stringify(s)); } catch{}
 }
 
-function PrintCardsModal({ onClose, filtered, allSpells }) {
-  const saved = loadPrintSettings();
-  const [selectedNames, setSelectedNames] = useState(()=>new Set());
-  const [preset,     setPreset]     = useState(saved.preset||'detailed');
-  const [paper,      setPaper]      = useState(saved.paper||'letter');
-  const [layout,     setLayout]     = useState(saved.layout||'full');
-  const [advanced,   setAdvanced]   = useState(false);
-  const [fontSize,   setFontSize]   = useState(saved.fontSize||'auto');
-  const [cropMarks,  setCropMarks]  = useState(saved.cropMarks||false);
-  const [doubleSided,setDoubleSided]= useState(saved.doubleSided||false);
-  const [backClass,  setBackClass]  = useState(saved.backClass||'auto');
-  const [customW,    setCustomW]    = useState(saved.customW||2.75);
-  const [customH,    setCustomH]    = useState(saved.customH||4.75);
-  const [previewIdx, setPreviewIdx] = useState(0);
-  const [previewSide,setPreviewSide]= useState('front');
-  const [generating, setGenerating] = useState(false);
-  const [selFilter,  setSelFilter]  = useState('');
-  const [filterPanelOpen, setFilterPanelOpen] = useState(false);
-  const [printFilters, setPrintFilters] = useState({selTrad:[],selLevel:[],selSchool:[],selClass:[],selSub:[],ritual:'',selBook:[],selComp:[],selTag:[],selSave:[],selDmg:[],selConc:'',selCast:[],selRange:[],selDur:[]});
+const CARD_FONTS = {
+  valiant:{ label:'Valiant', sub:'Cinzel titles, serif text' },
+  classic:{ label:'Classic', sub:'All serif' },
+  clean:  { label:'Clean',   sub:'All sans-serif' },
+};
+const CARD_FONT_CSS = {
+  valiant:{ title:"'Cinzel',Georgia,serif", body:"'Times New Roman',Times,Georgia,serif" },
+  classic:{ title:"'Times New Roman',Times,Georgia,serif", body:"'Times New Roman',Times,Georgia,serif" },
+  clean:  { title:"Helvetica,Arial,sans-serif", body:"Helvetica,Arial,sans-serif" },
+};
+const TEXT_SIZES = [['auto','Auto'],['small','Small'],['medium','Medium'],['large','Large']];
+const CARD_LAYOUTS = [['full','Full Text'],['compact','Compact'],['notes','+ Note Lines']];
+
+function PrintCardsModal({ onClose }) {
+  const allSpells=useMemo(()=>[...SPELLS_DATA,...loadHomebrewSpells().map(sp=>({...sp,isHomebrew:true}))],[]);
+  const {isPro,openPaywall}=useEntitlement();
+  const saved = useMemo(loadPrintSettings,[]);
   const isMobile = window.innerWidth < 700;
+  useEffect(()=>pushBack(onClose),[]);
 
-  // Persist settings when they change
+  const [step,setStep]=useState(1);
+  const [selectedNames, setSelectedNames] = useState(()=>new Set());
+  const [source,setSource]=useState('pick');           // pick | character
+  const [charId,setCharId]=useState(null);
+  const [charList,setCharList]=useState('known');      // known | prepared
+  const [selFilter,setSelFilter]=useState('');
+  const [onlySelected,setOnlySelected]=useState(false);
+  const [filterPanelOpen,setFilterPanelOpen]=useState(false);
+  const [printFilters,setPrintFilters]=useState({selTrad:[],selLevel:[],selSchool:[],selClass:[],selSub:[],ritual:'',selBook:[],selComp:[],selTag:[],selSave:[],selDmg:[],selConc:'',selCast:[],selRange:[],selDur:[]});
+
+  const [preset,setPreset]=useState(CARD_PRESETS[saved.preset]?saved.preset:'detailed');
+  const [paper,setPaper]=useState(saved.paper==='a4'?'a4':'letter');
+  const [customW,setCustomW]=useState(saved.customW||2.75);
+  const [customH,setCustomH]=useState(saved.customH||4.75);
+  const [layout,setLayout]=useState(saved.layout||'full');
+  const [cropMarks,setCropMarks]=useState(!!saved.cropMarks);
+  const [doubleSided,setDoubleSided]=useState(!!saved.doubleSided);
+  const [backClass,setBackClass]=useState(saved.backClass||'auto');
+  const [font,setFont]=useState(CARD_FONTS[saved.font]?saved.font:'valiant');
+  const [fontSize,setFontSize]=useState(saved.fontSize||'auto');
+
+  const [previewIdx,setPreviewIdx]=useState(0);
+  const [previewSide,setPreviewSide]=useState('front');
+  const [generating,setGenerating]=useState(false);
+  const [pdfReady,setPdfReady]=useState(null);         // {blob,fileName}
+
   useEffect(()=>{
-    savePrintSettings({preset,paper,layout,fontSize,cropMarks,doubleSided,backClass,customW,customH});
-  },[preset,paper,layout,fontSize,cropMarks,doubleSided,backClass,customW,customH]);
+    savePrintSettings({preset,paper,layout,fontSize,font,cropMarks,doubleSided,backClass,customW,customH});
+  },[preset,paper,layout,fontSize,font,cropMarks,doubleSided,backClass,customW,customH]);
+  useEffect(()=>{ if(!doubleSided) setPreviewSide('front'); },[doubleSided]);
 
-  const opts = {
-    w: preset==='custom'?customW:CARD_PRESETS[preset].w,
-    h: preset==='custom'?customH:CARD_PRESETS[preset].h,
-    paper, layout, fontSize, cropMarks, doubleSided, backClass,
+  const chars=useMemo(loadChars,[]);
+  const spellByName=useMemo(()=>{ const m=new Map(); allSpells.forEach(s=>{ if(!m.has(s.name)) m.set(s.name,s); }); return m; },[allSpells]);
+
+  // Free users always get the default look; Pro choices are remembered for when they upgrade.
+  const effFont=isPro?font:'valiant';
+  const effSize=isPro?fontSize:'auto';
+  const cw=Math.min(4,Math.max(1.5,Number(customW)||2.5)), chh=Math.min(6,Math.max(2,Number(customH)||4));
+  const opts={
+    w:preset==='custom'?cw:CARD_PRESETS[preset].w,
+    h:preset==='custom'?chh:CARD_PRESETS[preset].h,
+    paper,layout,fontSize:effSize,font:effFont,cropMarks,doubleSided,backClass,
+  };
+  const lay=calcLayout(opts.w,opts.h,paper);
+  const selectedSpells=allSpells.filter(s=>selectedNames.has(s.name)).sort((a,b)=>a.level-b.level||a.name.localeCompare(b.name));
+  const sheets=Math.ceil(selectedSpells.length/lay.perPage);
+  const pageCount=sheets*(doubleSided?2:1);
+
+  const printFiltered=useFiltered('',printFilters);
+  const printActiveCount=[printFilters.selTrad,printFilters.selLevel,printFilters.selSchool,printFilters.selClass,printFilters.selSub,printFilters.selBook,printFilters.selComp,printFilters.selTag,printFilters.selSave,printFilters.selDmg,printFilters.selCast,printFilters.selRange,printFilters.selDur].filter(v=>v&&v.length).length+(printFilters.ritual?1:0)+(printFilters.selConc?1:0);
+  const q=selFilter.trim().toLowerCase();
+  const listBase=onlySelected?selectedSpells:[...printFiltered,...allSpells.filter(s=>s.isHomebrew&&printActiveCount===0)];
+  const visibleSpells=q?listBase.filter(s=>s.name.toLowerCase().includes(q)||(s.classes||[]).some(c=>c.toLowerCase().includes(q))):listBase;
+
+  const toggleSpell=name=>{ setPdfReady(null); setSelectedNames(prev=>{ const n=new Set(prev); n.has(name)?n.delete(name):n.add(name); return n; }); };
+  const setSelection=names=>{ setPdfReady(null); setPreviewIdx(0); setSelectedNames(new Set(names)); };
+
+  const applyCharacter=(id,list)=>{
+    const c=chars.find(x=>x.id===id); if(!c) return;
+    const names=(list==='prepared'?c.preparedSpells:c.knownSpells)||[];
+    setSelection(names.filter(n=>spellByName.has(n)));
+  };
+  const chooseSource=s=>{
+    if(s==='character'&&!isPro){ openPaywall('print'); return; }
+    setSource(s);
+    if(s==='character'&&chars.length===1){ setCharId(chars[0].id); applyCharacter(chars[0].id,charList); }
   };
 
-  const { perPage } = calcLayout(opts.w, opts.h, paper);
-  const selectedSpells = allSpells.filter(s=>selectedNames.has(s.name));
-  const pageCount = Math.max(1, Math.ceil(selectedSpells.length/perPage)) * (doubleSided?2:1);
-
-  const printFiltered = useFiltered('', printFilters);
-  const printActiveCount = [printFilters.selTrad,printFilters.selLevel,printFilters.selSchool,printFilters.selClass,printFilters.selSub,printFilters.selBook,printFilters.selComp,printFilters.selTag,printFilters.selSave,printFilters.selDmg,printFilters.selCast,printFilters.selRange,printFilters.selDur].filter(v=>v.length).length+(printFilters.ritual?1:0)+(printFilters.selConc?1:0);
-  const visibleSpells = selFilter
-    ? printFiltered.filter(s=>s.name.toLowerCase().includes(selFilter.toLowerCase())||
-        (s.classes||[]).some(c=>c.toLowerCase().includes(selFilter.toLowerCase())))
-    : printFiltered;
-
-  const previewSpell = selectedSpells[previewIdx] || allSpells[0];
-
-  const toggleSpell = (name)=>setSelectedNames(prev=>{ const n=new Set(prev); n.has(name)?n.delete(name):n.add(name); return n; });
-
-  const doGenerate = ()=>{
-    if (!selectedSpells.length) return;
-    setGenerating(true);
-    setTimeout(()=>{ try{ generatePDF(selectedSpells,opts); }catch(e){ alert('PDF failed: '+e.message); } setGenerating(false); },50);
+  const doGenerate=async()=>{
+    if(!selectedSpells.length||generating) return;
+    setGenerating(true); setPdfReady(null);
+    await new Promise(r=>setTimeout(r,30));
+    try{
+      const result=await generatePDF(selectedSpells,opts);
+      if(!result) return;
+      if(isMobile) setPdfReady(result);
+      else downloadBlob(result.blob,result.fileName);
+    }catch(e){ alert('PDF failed: '+(e&&e.message||e)); }
+    finally{ setGenerating(false); }
+  };
+  const sharePdf=async()=>{
+    if(!pdfReady) return;
+    const file=new File([pdfReady.blob],pdfReady.fileName,{type:'application/pdf'});
+    try{
+      if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:'Spell Cards'}); return; }
+    }catch(e){ if(e&&e.name==='AbortError') return; }
+    downloadBlob(pdfReady.blob,pdfReady.fileName);
   };
 
-  const PX=90;
-  const previewContainerW = isMobile?Math.min(window.innerWidth-40,240):230;
-  const scaleX=previewContainerW/(opts.w*PX), scaleY=260/(opts.h*PX);
-  const previewScale=Math.min(scaleX,scaleY,1);
+  // ── styles
+  const pill=active=>({padding:'6px 12px',borderRadius:'20px',border:'1px solid '+(active?'var(--accent)':'var(--border2)'),background:active?'var(--accent-bg)':'transparent',color:active?'var(--accent)':'var(--text2)',cursor:'pointer',fontSize:'13px',fontWeight:active?600:400,fontFamily:'Inter,sans-serif',display:'inline-flex',alignItems:'center',gap:'4px'});
+  const tile=active=>({...pill(active),flexDirection:'column',alignItems:'flex-start',borderRadius:'10px',padding:'8px 12px',gap:'1px',textAlign:'left'});
+  const secLabel={fontSize:'11px',fontWeight:700,color:'var(--text3)',letterSpacing:'0.08em',textTransform:'uppercase',marginBottom:'8px',display:'flex',alignItems:'center'};
+  const section=(label,children,badge)=>React.createElement('div',null,React.createElement('span',{style:secLabel},label,badge&&React.createElement(ProBadge)),children);
+  const row=(...kids)=>React.createElement('div',{style:{display:'flex',gap:'6px',flexWrap:'wrap'}},...kids);
+  const check=(checked,onChange,label)=>React.createElement('label',{style:{display:'flex',alignItems:'center',gap:'10px',cursor:'pointer',fontSize:'14px',color:'var(--text2)',padding:'4px 0'}},
+    React.createElement('input',{type:'checkbox',checked,onChange:e=>onChange(e.target.checked),style:{accentColor:'var(--accent)',width:'18px',height:'18px',cursor:'pointer'}}),label);
+  const numInput=(val,set,min,max,label)=>React.createElement('label',{style:{fontSize:'13px',color:'var(--text2)',display:'flex',alignItems:'center',gap:'6px'}},label,
+    React.createElement('input',{type:'number',inputMode:'decimal',value:val,min,max,step:0.05,onChange:e=>set(e.target.value),style:{width:'70px',padding:'6px 8px',background:'var(--bg)',border:'1px solid var(--border2)',borderRadius:'8px',color:'var(--text)',fontSize:'14px',fontFamily:'Inter,sans-serif'}}));
 
-  const pill=(active)=>({padding:'5px 12px',borderRadius:'20px',border:'1px solid '+(active?'var(--accent)':'var(--border2)'),background:active?'var(--accent-bg)':'transparent',color:active?'var(--accent)':'var(--text2)',cursor:'pointer',fontSize:'13px',fontWeight:active?600:400,fontFamily:'Inter,sans-serif',transition:'all 0.15s'});
-  const secLabel={fontSize:'11px',fontWeight:700,color:'var(--text3)',letterSpacing:'0.08em',textTransform:'uppercase',marginBottom:'8px',display:'block'};
+  // ── STEP 1: spells
+  const charPicker=()=>{
+    if(chars.length===0) return React.createElement('div',{style:{fontSize:'14px',color:'var(--text3)',padding:'16px 0'}},'No characters yet. Create one on the Characters tab first.');
+    const c=chars.find(x=>x.id===charId);
+    return React.createElement('div',{style:{display:'flex',flexDirection:'column',gap:'14px'}},
+      section('Character',row(...chars.map(ch=>React.createElement('button',{key:ch.id,type:'button',style:pill(charId===ch.id),onClick:()=>{setCharId(ch.id);applyCharacter(ch.id,charList);}},ch.name)))),
+      c&&section('Which spells',row(...[['known','Known',(c.knownSpells||[]).length],['prepared','Prepared',(c.preparedSpells||[]).length]].map(([v,l,n])=>
+        React.createElement('button',{key:v,type:'button',style:pill(charList===v),onClick:()=>{setCharList(v);applyCharacter(c.id,v);}},`${l} (${n})`)))),
+      c&&React.createElement('div',{style:{fontSize:'13px',color:'var(--text3)'}},`${selectedSpells.length} spell${selectedSpells.length===1?'':'s'} selected. Switch to "Choose spells" to add or remove any.`)
+    );
+  };
+  const spellPicker=()=>React.createElement('div',{style:{display:'flex',flexDirection:'column',gap:'8px',minHeight:0,flex:1}},
+    React.createElement('input',{placeholder:'Search spells or class…',value:selFilter,onChange:e=>setSelFilter(e.target.value),style:{width:'100%',padding:'9px 12px',background:'var(--bg3)',border:'1px solid var(--border2)',borderRadius:'10px',color:'var(--text)',fontSize:'15px',fontFamily:'Inter,sans-serif',boxSizing:'border-box'}}),
+    row(
+      React.createElement('button',{type:'button',style:pill(false),onClick:()=>setSelection([...selectedNames,...visibleSpells.map(s=>s.name)])},'Select all shown'),
+      React.createElement('button',{type:'button',style:pill(false),onClick:()=>setSelection([])},'Clear'),
+      React.createElement('button',{type:'button',style:pill(onlySelected),onClick:()=>setOnlySelected(o=>!o)},`Selected (${selectedSpells.length})`),
+      React.createElement('button',{type:'button',style:pill(filterPanelOpen||printActiveCount>0),onClick:()=>setFilterPanelOpen(o=>!o)},'Filters',printActiveCount>0?` (${printActiveCount})`:'')
+    ),
+    filterPanelOpen&&React.createElement('div',{style:{maxHeight:'40vh',overflowY:'auto',border:'1px solid var(--border)',borderRadius:'10px',padding:'4px 0',flexShrink:0}},
+      React.createElement(FilterSections,{filters:printFilters,setFilters:setPrintFilters})),
+    React.createElement('div',{style:{flex:1,minHeight:'200px',overflowY:'auto',border:'1px solid var(--border)',borderRadius:'10px'}},
+      visibleSpells.length===0&&React.createElement('div',{style:{padding:'24px',textAlign:'center',color:'var(--text3)',fontSize:'14px'}},onlySelected?'Nothing selected yet.':'No spells match.'),
+      visibleSpells.map(s=>React.createElement('label',{key:(s.isHomebrew?'hb-':'')+s.name,style:{display:'flex',alignItems:'center',gap:'12px',padding:'10px 12px',borderBottom:'1px solid var(--border)',cursor:'pointer'}},
+        React.createElement('input',{type:'checkbox',checked:selectedNames.has(s.name),onChange:()=>toggleSpell(s.name),style:{accentColor:'var(--accent)',width:'18px',height:'18px',cursor:'pointer',flexShrink:0}}),
+        React.createElement('div',{style:{flex:1,minWidth:0}},
+          React.createElement('div',{style:{fontSize:'14px',fontWeight:500,color:'var(--text)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},s.name,s.isHomebrew&&React.createElement('span',{style:{fontSize:'10px',color:'var(--accent)',marginLeft:'6px',fontWeight:700}},'HOMEBREW')),
+          React.createElement('div',{style:{fontSize:'12px',color:'var(--text3)'}},(s.level===0?'Cantrip':'Circle '+s.level)+((s.traditions||[]).length?' · '+s.traditions.join('/'):''))
+        )
+      ))
+    )
+  );
+  const step1=()=>React.createElement('div',{style:{display:'flex',flexDirection:'column',gap:'12px',padding:'14px 16px',flex:1,minHeight:0}},
+    React.createElement('div',{role:'radiogroup',style:{display:'flex',background:'var(--bg3)',border:'1px solid var(--border2)',borderRadius:'10px',padding:'3px',gap:'2px',flexShrink:0}},
+      [['pick','Choose spells'],['character',"A character's spells"]].map(([v,l])=>React.createElement('button',{key:v,type:'button',role:'radio','aria-checked':source===v,onClick:()=>chooseSource(v),
+        style:{flex:1,border:'none',borderRadius:'7px',padding:'8px 6px',fontSize:'13px',fontWeight:600,cursor:'pointer',fontFamily:'Inter,sans-serif',background:source===v?'var(--accent)':'transparent',color:source===v?'#fff':'var(--text2)'}},
+        l,v==='character'&&!isPro&&React.createElement(ProBadge)))
+    ),
+    source==='character'?charPicker():spellPicker()
+  );
 
-  const OptionsPanel = ()=>React.createElement('div',{style:{display:'flex',flexDirection:'column',gap:'18px',padding:isMobile?'14px':'18px 20px',overflowY:'auto'}},
-    // Preset
-    React.createElement('div',null,
-      React.createElement('span',{style:secLabel},'Card Size'),
-      React.createElement('div',{style:{display:'flex',gap:'6px',flexWrap:'wrap'}},
-        Object.entries(CARD_PRESETS).map(([key,p])=>
-          React.createElement('button',{key,onClick:()=>setPreset(key),style:{...pill(preset===key),display:'flex',flexDirection:'column',alignItems:'flex-start',padding:'7px 12px',borderRadius:'10px'}},
-            React.createElement('span',{style:{fontWeight:600,fontSize:'12px'}},p.label),
-            React.createElement('span',{style:{fontSize:'10px',color:preset===key?'var(--accent2)':'var(--text3)',marginTop:'1px'}},p.sub)
-          )
-        )
+  // ── STEP 2: card & paper
+  const pageDiagram=()=>{
+    const {cols,rows,startX,startY,pw,ph}=lay;
+    const cells=[];
+    for(let r=0;r<rows;r++) for(let c=0;c<cols;c++) cells.push(React.createElement('rect',{key:r+'-'+c,x:startX+c*opts.w,y:startY+r*opts.h,width:opts.w,height:opts.h,rx:0.06,fill:'var(--accent-bg)',stroke:'var(--accent)',strokeWidth:0.03}));
+    return React.createElement('svg',{viewBox:`0 0 ${pw} ${ph}`,style:{width:'110px',height:'auto',flexShrink:0,background:'#fff',borderRadius:'3px',boxShadow:'0 1px 6px rgba(0,0,0,0.25)'},'aria-label':`${cols} by ${rows} cards per page`},...cells);
+  };
+  const step2=()=>React.createElement('div',{style:{display:'flex',flexDirection:'column',gap:'20px',padding:'16px'}},
+    section('Card size',React.createElement('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(130px,1fr))',gap:'8px'}},
+      Object.entries(CARD_PRESETS).map(([key,p])=>React.createElement('button',{key,type:'button',style:tile(preset===key),onClick:()=>{setPreset(key);setPdfReady(null);}},
+        React.createElement('span',{style:{fontWeight:600,fontSize:'14px'}},p.label),
+        React.createElement('span',{style:{fontSize:'11px',color:preset===key?'var(--accent2)':'var(--text3)'}},p.sub))))),
+    preset==='custom'&&section('Custom size (inches)',row(numInput(customW,setCustomW,1.5,4,'Width'),numInput(customH,setCustomH,2,6,'Height'))),
+    section('Paper',row(...[['letter','US Letter'],['a4','A4']].map(([v,l])=>React.createElement('button',{key:v,type:'button',style:pill(paper===v),onClick:()=>{setPaper(v);setPdfReady(null);}},l)))),
+    React.createElement('div',{style:{display:'flex',gap:'16px',alignItems:'center',padding:'14px',background:'var(--bg3)',borderRadius:'12px',border:'1px solid var(--border)'}},
+      pageDiagram(),
+      React.createElement('div',{style:{fontSize:'14px',color:'var(--text2)',lineHeight:1.7}},
+        React.createElement('div',null,React.createElement('b',{style:{color:'var(--text)'}},lay.perPage),` card${lay.perPage===1?'':'s'} per page`),
+        React.createElement('div',null,`${opts.w}″ × ${opts.h}″ on ${paper==='a4'?'A4':'US Letter'}`),
+        React.createElement('div',null,React.createElement('b',{style:{color:'var(--accent)'}},selectedSpells.length),` spells → `,React.createElement('b',{style:{color:'var(--accent)'}},sheets),` sheet${sheets===1?'':'s'}`)
       )
-    ),
-    // Paper
-    React.createElement('div',null,
-      React.createElement('span',{style:secLabel},'Paper Size'),
-      React.createElement('div',{style:{display:'flex',gap:'8px',flexWrap:'wrap'}},
-        React.createElement('button',{onClick:()=>setPaper('letter'),style:pill(paper==='letter')},'US Letter'),
-        React.createElement('button',{onClick:()=>setPaper('a4'),style:pill(paper==='a4')},'A4')
-      )
-    ),
-    // Advanced toggle
-    React.createElement('button',{onClick:()=>setAdvanced(a=>!a),style:{...pill(advanced),alignSelf:'flex-start',display:'flex',alignItems:'center',gap:'6px'}},'\u2699 Advanced ',React.createElement('span',null,advanced?'\u25b2':'\u25bc')),
-    advanced&&React.createElement('div',{style:{display:'flex',flexDirection:'column',gap:'14px',padding:'14px',background:'var(--bg3)',borderRadius:'12px',border:'1px solid var(--border)'}},
-      React.createElement('div',null,
-        React.createElement('span',{style:secLabel},'Layout'),
-        React.createElement('div',{style:{display:'flex',gap:'8px',flexWrap:'wrap'}},
-          [['full','Full Text'],['compact','Compact'],['notes','+ Note Lines']].map(([v,l])=>React.createElement('button',{key:v,onClick:()=>setLayout(v),style:pill(layout===v)},l))
-        )
-      ),
-      React.createElement('div',null,
-        React.createElement('span',{style:secLabel},'Font Size'),
-        React.createElement('div',{style:{display:'flex',gap:'8px',flexWrap:'wrap'}},
-          [['auto','Auto'],['small','Small'],['medium','Medium'],['large','Large']].map(([v,l])=>React.createElement('button',{key:v,onClick:()=>setFontSize(v),style:pill(fontSize===v)},l))
-        )
-      ),
-      preset==='custom'&&React.createElement('div',null,
-        React.createElement('span',{style:secLabel},'Custom Size (inches)'),
-        React.createElement('div',{style:{display:'flex',gap:'12px',alignItems:'center',flexWrap:'wrap'}},
-          React.createElement('label',{style:{fontSize:'13px',color:'var(--text2)'}},
-            'W: ',React.createElement('input',{type:'number',value:customW,min:1.5,max:4,step:0.05,onChange:e=>setCustomW(parseFloat(e.target.value)||2.5),style:{width:'60px',padding:'4px 6px',background:'var(--bg)',border:'1px solid var(--border2)',borderRadius:'6px',color:'var(--text)',fontSize:'13px',fontFamily:'Inter,sans-serif',marginLeft:'4px'}})
-          ),
-          React.createElement('label',{style:{fontSize:'13px',color:'var(--text2)'}},
-            'H: ',React.createElement('input',{type:'number',value:customH,min:2,max:6,step:0.05,onChange:e=>setCustomH(parseFloat(e.target.value)||4),style:{width:'60px',padding:'4px 6px',background:'var(--bg)',border:'1px solid var(--border2)',borderRadius:'6px',color:'var(--text)',fontSize:'13px',fontFamily:'Inter,sans-serif',marginLeft:'4px'}})
-          )
-        )
-      ),
-      React.createElement('label',{style:{display:'flex',alignItems:'center',gap:'10px',cursor:'pointer',fontSize:'13px',color:'var(--text2)'}},
-        React.createElement('input',{type:'checkbox',checked:cropMarks,onChange:e=>setCropMarks(e.target.checked),style:{accentColor:'var(--accent)',width:'15px',height:'15px',cursor:'pointer'}}),
-        'Include crop / cut marks'
-      )
-    ),
-    // Summary
-    React.createElement('div',{style:{padding:'10px 12px',background:'var(--bg3)',borderRadius:'10px',border:'1px solid var(--border)',fontSize:'12px',color:'var(--text2)',lineHeight:'1.7'}},
-      React.createElement('div',null,'Card size: ',React.createElement('b',{style:{color:'var(--text)'}},opts.w+'" \u00d7 '+opts.h+'"')),
-      React.createElement('div',null,'Cards per page: ',React.createElement('b',{style:{color:'var(--text)'}},perPage)),
-      React.createElement('div',null,'Selected: ',React.createElement('b',{style:{color:'var(--accent)'}},selectedSpells.length,' spells')),
-      React.createElement('div',null,'Pages: ',React.createElement('b',{style:{color:'var(--accent)'}},pageCount,doubleSided?' (front+back)':''))
     )
   );
 
-  // ── Mobile layout ─────────────────────────────────────
-  if (isMobile) {
-    return React.createElement('div',{style:{position:'fixed',inset:0,zIndex:9000,background:'var(--bg)',display:'flex',flexDirection:'column'}},
+  // ── STEP 3: layout, preview, print
+  const previewSpell=selectedSpells[Math.min(previewIdx,selectedSpells.length-1)]||null;
+  const PX=90;
+  const boxW=isMobile?Math.min(window.innerWidth-48,260):240, boxH=isMobile?320:340;
+  const pScale=Math.min(boxW/(opts.w*PX),boxH/(opts.h*PX),1);
+  const backCls=backClass==='auto'?((previewSpell&&previewSpell.classes&&previewSpell.classes[0])||'Wizard'):backClass;
+  const preview=()=>React.createElement('div',{style:{display:'flex',flexDirection:'column',alignItems:'center',gap:'10px'}},
+    React.createElement('div',{style:{width:opts.w*PX*pScale+'px',height:opts.h*PX*pScale+'px',position:'relative'}},
+      React.createElement('div',{style:{position:'absolute',top:0,left:0,transformOrigin:'top left',transform:`scale(${pScale})`,width:opts.w*PX+'px'}},
+        previewSide==='back'?React.createElement(CardBackPreview,{cls:backCls}):React.createElement(CardPreview,{spell:previewSpell,opts}))),
+    selectedSpells.length>1&&React.createElement('div',{style:{display:'flex',alignItems:'center',gap:'10px',fontSize:'13px',color:'var(--text3)'}},
+      React.createElement('button',{type:'button','aria-label':'Previous card',style:pill(false),disabled:previewIdx===0,onClick:()=>setPreviewIdx(i=>Math.max(0,i-1))},'←'),
+      React.createElement('span',null,`${Math.min(previewIdx,selectedSpells.length-1)+1} / ${selectedSpells.length}`),
+      React.createElement('button',{type:'button','aria-label':'Next card',style:pill(false),disabled:previewIdx>=selectedSpells.length-1,onClick:()=>setPreviewIdx(i=>Math.min(selectedSpells.length-1,i+1))},'→')),
+    doubleSided&&row(...[['front','Front'],['back','Back']].map(([v,l])=>React.createElement('button',{key:v,type:'button',style:pill(previewSide===v),onClick:()=>setPreviewSide(v)},l)))
+  );
+  const proRow=(label,items,value,setValue)=>section(label,row(...items.map(([v,l,sub])=>React.createElement('button',{key:v,type:'button',
+    style:sub?{...tile(isPro&&value===v),opacity:isPro?1:0.5}:{...pill(isPro&&value===v),opacity:isPro?1:0.5},
+    onClick:()=>isPro?(setValue(v),setPdfReady(null)):openPaywall('print')},
+    sub?[React.createElement('span',{key:'l',style:{fontWeight:600,fontSize:'14px'}},l),React.createElement('span',{key:'s',style:{fontSize:'11px',color:'var(--text3)'}},sub)]:l))),!isPro);
+  const options=()=>React.createElement('div',{style:{display:'flex',flexDirection:'column',gap:'18px'}},
+    section('Layout',row(...CARD_LAYOUTS.map(([v,l])=>React.createElement('button',{key:v,type:'button',style:pill(layout===v),onClick:()=>{setLayout(v);setPdfReady(null);}},l)))),
+    proRow('Font',Object.entries(CARD_FONTS).map(([v,f])=>[v,f.label,f.sub]),effFont,setFont),
+    proRow('Text size',TEXT_SIZES,effSize,setFontSize),
+    section('Printing',React.createElement('div',null,
+      check(cropMarks,v=>{setCropMarks(v);setPdfReady(null);},'Crop / cut marks'),
+      check(doubleSided,v=>{setDoubleSided(v);setPdfReady(null);},'Double-sided (adds card backs)'),
+      doubleSided&&React.createElement('label',{style:{display:'flex',alignItems:'center',gap:'10px',fontSize:'14px',color:'var(--text2)',marginTop:'6px'}},'Card back',
+        React.createElement('select',{value:backClass,onChange:e=>{setBackClass(e.target.value);setPdfReady(null);},style:{padding:'6px 8px',background:'var(--bg3)',border:'1px solid var(--border2)',borderRadius:'8px',color:'var(--text)',fontSize:'14px',fontFamily:'Inter,sans-serif'}},
+          React.createElement('option',{value:'auto'},"Match each spell's class"),
+          Object.keys(CLASS_COLORS_PDF).map(c=>React.createElement('option',{key:c,value:c},c))))
+    ))
+  );
+  const step3=()=>React.createElement('div',{style:{display:'flex',flexDirection:isMobile?'column':'row',gap:'20px',padding:'16px',alignItems:isMobile?'stretch':'flex-start'}},
+    React.createElement('div',{style:{flexShrink:0,display:'flex',justifyContent:'center',padding:'8px',background:'var(--bg3)',borderRadius:'12px',minWidth:isMobile?'auto':'260px'}},preview()),
+    React.createElement('div',{style:{flex:1,minWidth:0}},options())
+  );
+
+  // ── frame
+  const STEPS=[[1,'Spells'],[2,'Card & paper'],[3,'Layout & print']];
+  const canNext=step===1?selectedSpells.length>0:true;
+  const footerBtn=(primary,disabled)=>({flex:primary?2:1,padding:'13px',borderRadius:'10px',border:primary?'none':'1px solid var(--border2)',background:primary?(disabled?'var(--bg3)':'var(--accent)'):'var(--bg3)',color:primary?(disabled?'var(--text3)':'#1a1208'):'var(--text)',fontSize:'15px',fontWeight:700,cursor:disabled?'not-allowed':'pointer',fontFamily:'Inter,sans-serif'});
+  const summary=`${selectedSpells.length} spell${selectedSpells.length===1?'':'s'} · ${pageCount} page${pageCount===1?'':'s'}`;
+
+  return React.createElement('div',{style:{position:'fixed',inset:0,zIndex:9000,background:isMobile?'var(--bg)':'rgba(0,0,0,0.7)',display:'flex',justifyContent:'center',alignItems:'stretch'}},
+    React.createElement('div',{role:'dialog','aria-modal':'true','aria-label':'Print spell cards',style:{background:'var(--bg2)',width:'100%',maxWidth:isMobile?'none':'900px',display:'flex',flexDirection:'column',height:'100%',paddingTop:'env(safe-area-inset-top, 0px)'}},
       // Header
       React.createElement('div',{style:{display:'flex',alignItems:'center',padding:'12px 16px',borderBottom:'1px solid var(--border2)',flexShrink:0,gap:'10px'}},
-        React.createElement('span',{style:{fontSize:'18px',color:'var(--accent)'}},'🖨'),
-        React.createElement('div',{style:{fontSize:'16px',fontWeight:700,color:'var(--text)'}},'Print Spell Cards'),
-        React.createElement('button',{onClick:onClose,style:{marginLeft:'auto',background:'transparent',border:'none',color:'var(--text3)',fontSize:'22px',cursor:'pointer',lineHeight:1}},'×')
+        React.createElement('div',{style:{fontSize:'17px',fontWeight:700,color:'var(--text)'}},'Print Spell Cards'),
+        React.createElement('button',{type:'button','aria-label':'Close',onClick:onClose,style:{marginLeft:'auto',background:'transparent',border:'none',color:'var(--text3)',fontSize:'26px',cursor:'pointer',lineHeight:1,padding:'0 4px'}},'×')
       ),
-      // Scrollable body
-      React.createElement('div',{style:{flex:1,overflowY:'auto'}},
-        // Spell selection
-        React.createElement('div',{style:{padding:'12px 14px',borderBottom:'1px solid var(--border)'}},
-          React.createElement('span',{style:secLabel},'Select Spells'),
-          React.createElement('div',{style:{display:'flex',gap:'6px',marginBottom:'8px',flexWrap:'wrap',alignItems:'center'}},
-            React.createElement('button',{onClick:()=>setSelectedNames(new Set(visibleSpells.map(s=>s.name))),style:pill(false)},'All'),
-            React.createElement('button',{onClick:()=>setSelectedNames(new Set()),style:pill(false)},'None'),
-            React.createElement('button',{onClick:()=>setFilterPanelOpen(o=>!o),style:{...pill(filterPanelOpen),display:'flex',alignItems:'center',gap:'4px'}},
-              React.createElement('svg',{width:13,height:13,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2.5,strokeLinecap:'round',strokeLinejoin:'round'},React.createElement('polygon',{points:'22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3'})),
-              printActiveCount>0&&React.createElement('span',null,printActiveCount)
-            )
-          ),
-          filterPanelOpen&&React.createElement('div',{style:{maxHeight:'260px',overflowY:'auto',marginBottom:'8px',border:'1px solid var(--border)',borderRadius:'10px',padding:'4px 0'}},
-            React.createElement(FilterSections,{filters:printFilters,setFilters:setPrintFilters})
-          ),
-          React.createElement('input',{placeholder:'Search…',value:selFilter,onChange:e=>setSelFilter(e.target.value),style:{width:'100%',padding:'7px 10px',background:'var(--bg3)',border:'1px solid var(--border2)',borderRadius:'8px',color:'var(--text)',fontSize:'13px',fontFamily:'Inter,sans-serif',boxSizing:'border-box'}}),
-          React.createElement('div',{style:{maxHeight:'200px',overflowY:'auto',marginTop:'8px',border:'1px solid var(--border)',borderRadius:'8px'}},
-            visibleSpells.map(s=>React.createElement('label',{key:s.name,style:{display:'flex',alignItems:'center',gap:'10px',padding:'7px 10px',borderBottom:'1px solid var(--border)',cursor:'pointer'}},
-              React.createElement('input',{type:'checkbox',checked:selectedNames.has(s.name),onChange:()=>toggleSpell(s.name),style:{accentColor:'var(--accent)',width:'14px',height:'14px',cursor:'pointer',flexShrink:0}}),
-              React.createElement('div',{style:{flex:1,minWidth:0}},
-                React.createElement('div',{style:{fontSize:'13px',fontWeight:500,color:'var(--text)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},s.name),
-                React.createElement('div',{style:{fontSize:'11px',color:'var(--text3)'}}, (s.traditions||[]).join('/')+(s.level===0?' · Cantrip':' · Cir.'+s.level))
-              )
-            ))
-          )
-        ),
-        OptionsPanel()
+      // Step indicator
+      React.createElement('div',{style:{display:'flex',gap:'6px',padding:'10px 16px',borderBottom:'1px solid var(--border)',flexShrink:0}},
+        STEPS.map(([n,l])=>React.createElement('button',{key:n,type:'button',disabled:n>1&&selectedSpells.length===0,'aria-current':step===n?'step':undefined,onClick:()=>setStep(n),
+          style:{flex:1,display:'flex',flexDirection:'column',alignItems:'center',gap:'3px',background:'transparent',border:'none',cursor:n>1&&selectedSpells.length===0?'default':'pointer',padding:'2px 0',fontFamily:'Inter,sans-serif'}},
+          React.createElement('span',{style:{width:'24px',height:'24px',borderRadius:'50%',display:'flex',alignItems:'center',justifyContent:'center',fontSize:'12px',fontWeight:700,
+            background:step>=n?'var(--accent)':'var(--bg3)',color:step>=n?'#fff':'var(--text3)',border:'1px solid '+(step>=n?'var(--accent)':'var(--border2)')}},n),
+          React.createElement('span',{style:{fontSize:'11px',fontWeight:step===n?700:500,color:step===n?'var(--text)':'var(--text3)'}},l)))
       ),
+      // Body
+      React.createElement('div',{style:{flex:1,overflowY:step===1?'hidden':'auto',display:'flex',flexDirection:'column',minHeight:0}},
+        step===1?step1():step===2?step2():step3()),
       // Footer
-      React.createElement('div',{style:{padding:'12px 14px',borderTop:'1px solid var(--border2)',flexShrink:0,background:'var(--bg)'}},
-        React.createElement('div',{style:{fontSize:'12px',color:'var(--text3)',marginBottom:'8px',textAlign:'center'}},selectedSpells.length+' spell'+(selectedSpells.length!==1?'s':'')+' \u00b7 '+pageCount+' page'+(pageCount!==1?'s':'')),
-        React.createElement('button',{onClick:doGenerate,disabled:generating||selectedSpells.length===0,
-          style:{width:'100%',padding:'13px',background:selectedSpells.length===0?'var(--bg3)':'var(--accent)',border:'none',borderRadius:'10px',color:selectedSpells.length===0?'var(--text3)':'#1a1208',fontSize:'16px',fontWeight:700,cursor:selectedSpells.length===0?'not-allowed':'pointer',fontFamily:'Inter,sans-serif'}
-        },generating?'Generating\u2026':'\uD83D\uDDB8 Generate PDF')
-      )
-    );
-  }
-
-  // ── Desktop layout ────────────────────────────────────
-  return React.createElement('div',{style:{position:'fixed',inset:0,zIndex:9000,background:'rgba(0,0,0,0.7)',display:'flex',alignItems:'stretch',justifyContent:'center'}},
-    React.createElement('div',{style:{background:'var(--bg2)',width:'100%',maxWidth:'1100px',display:'flex',flexDirection:'column',height:'100%',overflow:'hidden'}},
-      // Header
-      React.createElement('div',{style:{display:'flex',alignItems:'center',padding:'14px 20px',borderBottom:'1px solid var(--border2)',flexShrink:0,gap:'12px'}},
-        React.createElement('div',{style:{fontSize:'20px',color:'var(--accent)'}},'🖨'),
-        React.createElement('div',null,
-          React.createElement('div',{style:{fontSize:'17px',fontWeight:700,color:'var(--text)'}},'Print Spell Cards'),
-          React.createElement('div',{style:{fontSize:'12px',color:'var(--text3)'}},'Generate a printable PDF with class-themed spell cards')
-        ),
-        React.createElement('button',{onClick:onClose,style:{marginLeft:'auto',background:'transparent',border:'none',color:'var(--text3)',fontSize:'24px',cursor:'pointer',lineHeight:1,padding:'4px'}},'×')
-      ),
-      // Body: 3 columns
-      React.createElement('div',{style:{display:'flex',flex:1,overflow:'hidden'}},
-        // LEFT: Spell selection
-        React.createElement('div',{style:{width:'300px',flexShrink:0,borderRight:'1px solid var(--border)',display:'flex',flexDirection:'column',overflow:'hidden'}},
-          React.createElement('div',{style:{padding:'12px 14px',borderBottom:'1px solid var(--border)',flexShrink:0}},
-            React.createElement('span',{style:secLabel},'Select Spells'),
-            React.createElement('div',{style:{display:'flex',gap:'6px',marginBottom:'8px',flexWrap:'wrap',alignItems:'center'}},
-              React.createElement('button',{onClick:()=>setSelectedNames(new Set(visibleSpells.map(s=>s.name))),style:pill(false)},'All'),
-              React.createElement('button',{onClick:()=>setSelectedNames(new Set()),style:pill(false)},'None'),
-              React.createElement('button',{onClick:()=>setFilterPanelOpen(o=>!o),style:{...pill(filterPanelOpen),display:'flex',alignItems:'center',gap:'4px'}},
-                React.createElement('svg',{width:13,height:13,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2.5,strokeLinecap:'round',strokeLinejoin:'round'},React.createElement('polygon',{points:'22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3'})),
-                printActiveCount>0&&React.createElement('span',null,printActiveCount)
-              )
-            ),
-            filterPanelOpen&&React.createElement('div',{style:{maxHeight:'260px',overflowY:'auto',marginBottom:'8px',border:'1px solid var(--border)',borderRadius:'10px',padding:'4px 0'}},
-              React.createElement(FilterSections,{filters:printFilters,setFilters:setPrintFilters})
-            ),
-            React.createElement('input',{placeholder:'Search spells or class\u2026',value:selFilter,onChange:e=>setSelFilter(e.target.value),style:{width:'100%',padding:'6px 10px',background:'var(--bg3)',border:'1px solid var(--border2)',borderRadius:'8px',color:'var(--text)',fontSize:'13px',fontFamily:'Inter,sans-serif',boxSizing:'border-box'}})
-          ),
-          React.createElement('div',{style:{flex:1,overflowY:'auto',padding:'4px 0'}},
-            visibleSpells.map(s=>React.createElement('label',{key:s.name,style:{display:'flex',alignItems:'center',gap:'10px',padding:'6px 14px',cursor:'pointer',borderBottom:'1px solid var(--border)',transition:'background 0.1s'},
-              onMouseEnter:e=>e.currentTarget.style.background='var(--bg3)',
-              onMouseLeave:e=>e.currentTarget.style.background='transparent'},
-              React.createElement('input',{type:'checkbox',checked:selectedNames.has(s.name),onChange:()=>toggleSpell(s.name),style:{accentColor:'var(--accent)',width:'14px',height:'14px',cursor:'pointer',flexShrink:0}}),
-              React.createElement('div',{style:{flex:1,minWidth:0}},
-                React.createElement('div',{style:{fontSize:'13px',fontWeight:500,color:'var(--text)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},s.name),
-                React.createElement('div',{style:{fontSize:'11px',color:'var(--text3)'}}, (s.traditions||[]).join('/')+(s.level===0?' · Cantrip':' · Cir.'+s.level))
-              )
-            ))
-          ),
-          React.createElement('div',{style:{padding:'10px 14px',borderTop:'1px solid var(--border)',flexShrink:0,fontSize:'13px',color:'var(--text2)'}},
-            React.createElement('strong',{style:{color:'var(--accent)'}},' '+selectedSpells.length),' spell'+(selectedSpells.length!==1?'s':'')+' \u00b7 ',
-            React.createElement('strong',{style:{color:'var(--accent)'}},pageCount),' page'+(pageCount!==1?'s':'')
-          )
-        ),
-        // CENTER: Options
-        React.createElement('div',{style:{flex:1,overflowY:'auto'}}, OptionsPanel()),
-        // RIGHT: Preview
-        React.createElement('div',{style:{width:'270px',flexShrink:0,borderLeft:'1px solid var(--border)',display:'flex',flexDirection:'column',alignItems:'center',padding:'16px 12px',gap:'12px',overflowY:'auto'}},
-          React.createElement('span',{style:secLabel},'Live Preview'),
-          React.createElement('div',{style:{transformOrigin:'top center',transform:'scale('+previewScale+')',width:opts.w*PX+'px',flexShrink:0}},
-            previewSide==='back'
-              ? React.createElement(CardBackPreview,{cls:backClass==='auto'?((previewSpell&&previewSpell.classes&&previewSpell.classes[0])||'Wizard'):backClass})
-              : React.createElement(CardPreview,{spell:previewSpell,opts})
-          ),
-          selectedSpells.length>1&&React.createElement('div',{style:{display:'flex',alignItems:'center',gap:'8px',fontSize:'12px',color:'var(--text3)'}},
-            React.createElement('button',{onClick:()=>setPreviewIdx(i=>Math.max(0,i-1)),disabled:previewIdx===0,style:{background:'transparent',border:'1px solid var(--border2)',borderRadius:'6px',color:'var(--text2)',padding:'3px 8px',cursor:'pointer'}},'←'),
-            React.createElement('span',null,(previewIdx+1),' / ',selectedSpells.length),
-            React.createElement('button',{onClick:()=>setPreviewIdx(i=>Math.min(selectedSpells.length-1,i+1)),disabled:previewIdx>=selectedSpells.length-1,style:{background:'transparent',border:'1px solid var(--border2)',borderRadius:'6px',color:'var(--text2)',padding:'3px 8px',cursor:'pointer'}},'→')
-          ),
-          selectedSpells.length===0&&React.createElement('div',{style:{fontSize:'12px',color:'var(--text3)',textAlign:'center'}},'Select spells to preview')
+      React.createElement('div',{style:{padding:'12px 16px calc(12px + env(safe-area-inset-bottom, 0px))',borderTop:'1px solid var(--border2)',flexShrink:0,background:'var(--bg)'}},
+        pdfReady&&step===3&&React.createElement('div',{style:{marginBottom:'10px',padding:'10px 12px',borderRadius:'10px',background:'var(--accent-bg)',border:'1px solid var(--accent)',display:'flex',alignItems:'center',gap:'10px'}},
+          React.createElement('div',{style:{flex:1,fontSize:'14px',color:'var(--text)'}},'Your PDF is ready.'),
+          React.createElement('button',{type:'button',onClick:sharePdf,style:{...footerBtn(true,false),flex:'none',padding:'9px 16px'}},'Share / Print')),
+        React.createElement('div',{style:{fontSize:'12px',color:'var(--text3)',marginBottom:'8px',textAlign:'center'}},summary),
+        React.createElement('div',{style:{display:'flex',gap:'10px'}},
+          step>1&&React.createElement('button',{type:'button',style:footerBtn(false),onClick:()=>setStep(s=>s-1)},'Back'),
+          step<3
+            ?React.createElement('button',{type:'button',disabled:!canNext,style:footerBtn(true,!canNext),onClick:()=>canNext&&setStep(s=>s+1)},step===1&&!canNext?'Select spells to continue':'Next')
+            :React.createElement('button',{type:'button',disabled:generating||!selectedSpells.length,style:footerBtn(true,generating||!selectedSpells.length),onClick:doGenerate},generating?'Creating PDF…':pdfReady?'Create again':'Create PDF')
         )
-      ),
-      // Footer
-      React.createElement('div',{style:{padding:'14px 20px',borderTop:'1px solid var(--border2)',flexShrink:0,display:'flex',alignItems:'center',justifyContent:'space-between',background:'var(--bg)'}},
-        React.createElement('div',{style:{fontSize:'13px',color:'var(--text3)'}},selectedSpells.length+' spell'+(selectedSpells.length!==1?'s':'')+' \u00b7 '+pageCount+' page'+(pageCount!==1?'s':'')+' \u00b7 '+opts.w+'"\u00d7'+opts.h+'" on '+(paper==='a4'?'A4':'US Letter')),
-        React.createElement('button',{onClick:doGenerate,disabled:generating||selectedSpells.length===0,
-          style:{padding:'10px 28px',background:selectedSpells.length===0?'var(--bg3)':'var(--accent)',border:'none',borderRadius:'10px',color:selectedSpells.length===0?'var(--text3)':'#1a1208',fontSize:'15px',fontWeight:700,cursor:selectedSpells.length===0?'not-allowed':'pointer',fontFamily:'Inter,sans-serif',transition:'all 0.15s'}
-        },generating?'Generating\u2026':'\uD83D\uDDB8 Generate PDF')
       )
     )
   );
@@ -3086,7 +3138,7 @@ const TUTORIAL_STEPS = [
   {icon:'+', title:'Add to Character', desc:'Use the + button from the spell list or detail view to add a spell to one of your characters\' Known Spells without leaving the page.'},
   {icon:'⚔', title:'Characters', desc:'Create characters with class, race, levels, and subclass, then open them to track spell slots, known spells, prepared spells, rote spells, spell attack, and spell save DC.'},
   {icon:'📚', title:'Homebrew Spells', desc:'Use the book icon from the Spells page to open Homebrew Spells. Create custom spells, edit them later, and open them in the same detail layout as standard spells. The cloud buttons in the top corner export your homebrew spells to a file and import them from one, which is handy for sharing with your table or moving to a new device.'},
-  {icon:'🖨', title:'Print Spell Cards', desc:'Use the printer button on the Spells page to generate printable spell cards, choose layouts and sizes, preview the cards, and export a PDF.'},
+  {icon:'🖨', title:'Print Spell Cards', desc:'Use the printer button on the Spells page. Pick your spells (or, with Pro, a character’s Known or Prepared spells), choose a card and paper size, then a layout. Preview the cards and create a PDF you can print, save, or share.'},
   {icon:'⚙', title:'Settings', desc:'Open Settings to choose Appearance (System follows your device, or pick Light or Dark), replay this tutorial, and read About. Your characters, homebrew spells, and print settings are saved on this device.'},
 ];
 
@@ -3480,7 +3532,7 @@ function App() {
     React.createElement(DesktopApp,shared),
     React.createElement(MobileApp,shared),
     showTutorial&&React.createElement(TutorialOverlay,{onClose:()=>setShowTutorial(false)}),
-    showPrint&&React.createElement(PrintCardsModal,{onClose:()=>setShowPrint(false),filtered,allSpells:SPELLS_DATA}),
+    showPrint&&React.createElement(PrintCardsModal,{onClose:()=>setShowPrint(false)}),
     showHomebrew&&React.createElement(HomebrewPage,{onClose:()=>setShowHomebrew(false)}),
     paywallReason!==null&&React.createElement(PaywallModal,{reason:paywallReason,onClose:()=>setPaywallReason(null)})
   ));
