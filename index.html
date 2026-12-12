@@ -14,7 +14,7 @@ html { background: var(--bg); }
   --text: #e8e6f0; --text2: #9b98b0; --text3: #5a5870;
   --accent: #c89b4a; --accent2: #a07830; --accent-bg: rgba(200,155,74,0.12);
   --arcane: #7c6fd4; --divine: #d4a043; --primordial: #5daa6f; --wyrd: #b05daa;
-  --r: 8px; --r-lg: 14px; --tab-h: 68px;
+  --r: 8px; --r-lg: 14px; --tab-h: 68px; --tab-total: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px));
 }
 body.light {
   --bg: #f2f0eb; --bg2: #ffffff; --bg3: #eae8e3; --bg4: #dddbd5;
@@ -151,21 +151,21 @@ body:not(.light) .spell-higher-label { color: #6a9fd4; }
 .empty-text { font-size: 15px; }
 
 /* ── BOTTOM TAB BAR ── */
-.tab-bar { position: fixed; bottom: 0; left: 0; right: 0; height: var(--tab-h); background: var(--bg2); border-top: 1px solid var(--border2); display: flex; z-index: 400; padding-bottom: env(safe-area-inset-bottom); }
-.tab-btn { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; border: none; background: transparent; color: var(--text3); -webkit-tap-highlight-color: transparent; transition: color 0.15s; padding: 8px 0; }
+.tab-bar { position: fixed; bottom: 0; left: 0; right: 0; height: var(--tab-total); background: var(--bg2); border-top: 1px solid var(--border2); display: flex; z-index: 400; padding-bottom: env(safe-area-inset-bottom); }
+.tab-btn { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; height: var(--tab-h); cursor: pointer; border: none; background: transparent; color: var(--text3); -webkit-tap-highlight-color: transparent; transition: color 0.15s; padding: 0 0 10px; }
 .tab-btn.active { color: var(--accent); }
-.tab-icon { font-size: 26px; line-height: 1; }
-.tab-icon-spells { font-size: 32px; line-height: 1; }
-.tab-label { font-size: 13px; font-weight: 500; letter-spacing: 0.02em; }
+.tab-icon { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.tab-icon svg { width: 26px; height: 26px; display: block; }
+.tab-label { font-size: 13px; font-weight: 500; letter-spacing: 0.02em; line-height: 16px; height: 16px; }
 
 /* ── MOBILE SPELL TAB ── */
 .mobile-layout { display: flex; flex-direction: column; background: var(--bg); min-height: 100dvh; }
 .m-header { position: fixed; top: 0; left: 0; right: 0; height: 56px; background: var(--bg2); border-bottom: 1px solid var(--border2); display: flex; align-items: center; padding: 0 16px; gap: 10px; z-index: 200; }
 .m-header .logo { flex: 1; }
 .m-searchbar { position: fixed; top: 56px; left: 0; right: 0; background: var(--bg2); border-bottom: 1px solid var(--border); padding: 10px 16px; z-index: 190; display: flex; align-items: center; gap: 8px; }
-.m-scroll { margin-top: 113px; overflow-y: auto; height: calc(100dvh - 113px - var(--tab-h)); -webkit-overflow-scrolling: touch; background: var(--bg); }
+.m-scroll { margin-top: 113px; overflow-y: auto; height: calc(100dvh - 113px - var(--tab-total)); -webkit-overflow-scrolling: touch; background: var(--bg); }
 .m-scroll .level-header { position: sticky; top: 0; z-index: 5; }
-.m-filter-overlay { display: none; position: fixed; top: 113px; left: 0; right: 0; bottom: var(--tab-h); z-index: 180; background: rgba(0,0,0,0.5); flex-direction: column; }
+.m-filter-overlay { display: none; position: fixed; top: 113px; left: 0; right: 0; bottom: var(--tab-total); z-index: 180; background: rgba(0,0,0,0.5); flex-direction: column; }
 .m-filter-overlay.open { display: flex; }
 .m-filter-actions { background: var(--bg2); border-bottom: 1px solid var(--border2); padding: 8px 16px; display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-shrink: 0; }
 .m-filter-panel { background: var(--bg2); padding: 14px 16px 20px; overflow-y: auto; max-height: 65vh; }
@@ -380,6 +380,63 @@ function loadHomebrewSpells() {
 }
 function saveHomebrewSpells(spells) {
   try { localStorage.setItem('tov_homebrew', JSON.stringify(spells)); } catch {}
+}
+
+// ── Homebrew import / export ───────────────────────────────────
+// Imported files are untrusted: keep only known fields, force types, cap lengths.
+const HB_FILE_TYPE='valiant-homebrew-spells';
+const HB_MAX_FILE_BYTES=2*1024*1024;
+const HB_MAX_SPELLS=500;
+function sanitizeHomebrewSpell(raw){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw)) return null;
+  const str=(v,max)=>typeof v==='string'?v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,'').trim().slice(0,max):'';
+  const list=(v,allowed)=>Array.isArray(v)?[...new Set(v.filter(x=>typeof x==='string'&&(!allowed||allowed.includes(x))))].slice(0,40):[];
+  const name=str(raw.name,120);
+  if(!name) return null;
+  const lvl=Number(raw.level);
+  const level=Number.isInteger(lvl)&&lvl>=0&&lvl<=9?lvl:0;
+  const components=str(raw.components,300);
+  const book=str(raw.book||raw.source,120);
+  return {
+    name,book,source:book,
+    level,circle:CIRCLE_NAMES[level]||'Cantrip',
+    traditions:list(raw.traditions,TRADITIONS),
+    school:SCHOOLS.includes(raw.school)?raw.school:'',
+    isRitual:raw.isRitual===true,
+    castingTime:str(raw.castingTime,80),range:str(raw.range,80),duration:str(raw.duration,80),
+    components,componentList:components.split(/[\s,]+/).map(s=>s.trim().toUpperCase()).filter(s=>['V','S','M'].includes(s)),
+    tags:list(raw.tags),saves:list(raw.saves),damageTypes:list(raw.damageTypes),
+    isConcentration:raw.isConcentration===true,
+    classes:list(raw.classes),
+    description:str(raw.description,20000),
+    isHomebrew:true
+  };
+}
+async function exportHomebrewFile(spells){
+  const clean=spells.map(sanitizeHomebrewSpell).filter(Boolean);
+  const payload={type:HB_FILE_TYPE,version:1,exportedAt:new Date().toISOString(),spells:clean};
+  const json=JSON.stringify(payload,null,2);
+  const fileName=`valiant-homebrew-${new Date().toISOString().slice(0,10)}.json`;
+  // Phones: use the share sheet (Save to Files, AirDrop, email...). Desktop: normal download.
+  try{
+    const file=new File([json],fileName,{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})&&/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){
+      await navigator.share({files:[file],title:'Homebrew Spells'});
+      return;
+    }
+  }catch(e){ if(e&&e.name==='AbortError') return; }
+  const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+  const a=document.createElement('a');
+  a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function parseHomebrewFile(text){
+  let data;
+  try{ data=JSON.parse(text); }catch{ throw new Error("That file isn't a valid spell export."); }
+  const rawList=Array.isArray(data)?data:(data&&Array.isArray(data.spells)?data.spells:null);
+  if(!rawList) throw new Error('No spells were found in that file.');
+  if(rawList.length>HB_MAX_SPELLS) throw new Error(`That file has too many spells (max ${HB_MAX_SPELLS}).`);
+  return rawList.map(sanitizeHomebrewSpell).filter(Boolean);
 }
 
 function formatDesc(desc) {
@@ -1636,7 +1693,22 @@ function SplashScreen({onDismiss}) {
 // ══════════════════════════════════════════════════════════════
 // SETTINGS PAGE
 // ══════════════════════════════════════════════════════════════
-function SettingsPage({dark,setDark,onShowAbout,onShowTutorial}) {
+const THEME_MODES=[['system','System'],['light','Light'],['dark','Dark']];
+function loadThemeMode(){
+  try{ const v=localStorage.getItem('tov_theme'); return THEME_MODES.some(([id])=>id===v)?v:'system'; }catch{ return 'system'; }
+}
+function saveThemeMode(mode){ try{ localStorage.setItem('tov_theme',mode); }catch{} }
+function ThemePicker({mode,setMode}){
+  return React.createElement('div',{role:'radiogroup','aria-label':'Appearance',style:{display:'flex',background:'var(--bg3)',border:'1px solid var(--border2)',borderRadius:'10px',padding:'3px',gap:'2px',flexShrink:0}},
+    THEME_MODES.map(([id,label])=>React.createElement('button',{
+      key:id,type:'button',role:'radio','aria-checked':mode===id,onClick:()=>setMode(id),
+      style:{border:'none',borderRadius:'7px',padding:'6px 11px',fontSize:'13px',fontWeight:600,cursor:'pointer',fontFamily:'Inter,sans-serif',
+        background:mode===id?'var(--accent)':'transparent',color:mode===id?'#fff':'var(--text2)',transition:'background 0.15s,color 0.15s'}
+    },label))
+  );
+}
+
+function SettingsPage({themeMode,setThemeMode,onShowAbout,onShowTutorial}) {
   const row=(label,desc,control)=>React.createElement('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'14px 16px',borderBottom:'1px solid var(--border)'}},
     React.createElement('div',null,
       React.createElement('div',{style:{fontSize:'15px',fontWeight:600,color:'var(--text)'}},label),
@@ -1644,18 +1716,10 @@ function SettingsPage({dark,setDark,onShowAbout,onShowTutorial}) {
     ),
     control
   );
-  const toggle=React.createElement('button',{
-    onClick:()=>setDark(d=>!d),
-    style:{width:'44px',height:'26px',borderRadius:'13px',border:'none',cursor:'pointer',position:'relative',
-      background:!dark?'#1a3a5c':'rgba(180,180,180,0.3)',transition:'background 0.2s',flexShrink:0}
-  },
-    React.createElement('span',{style:{position:'absolute',top:'3px',left:!dark?'21px':'3px',width:'20px',height:'20px',borderRadius:'50%',
-      background:'#fff',transition:'left 0.2s',boxShadow:'0 1px 3px rgba(0,0,0,0.3)'}})
-  );
   const section=(title)=>React.createElement('div',{style:{padding:'18px 16px 6px',fontSize:'11px',fontWeight:700,color:'var(--text3)',letterSpacing:'0.1em',textTransform:'uppercase'}},title);
-  return React.createElement('div',{style:{marginTop:'56px',height:'calc(100dvh - 56px - var(--tab-h))',overflowY:'auto',background:'var(--bg)'}},
+  return React.createElement('div',{style:{marginTop:'56px',height:'calc(100dvh - 56px - var(--tab-total))',overflowY:'auto',background:'var(--bg)'}},
     section('Display'),
-    row('Light Theme','Use light theme',toggle),
+    row('Appearance',themeMode==='system'?'Matches your phone':'Always '+themeMode,React.createElement(ThemePicker,{mode:themeMode,setMode:setThemeMode})),
     section('Help'),
     React.createElement('button',{
       onClick:onShowTutorial,
@@ -1684,7 +1748,27 @@ function SettingsPage({dark,setDark,onShowAbout,onShowTutorial}) {
 // ══════════════════════════════════════════════════════════════
 // MOBILE APP
 // ══════════════════════════════════════════════════════════════
-function MobileApp({dark,setDark,search,setSearch,filters,setFilters,filtered,showTutorial,setShowTutorial,showPrint,setShowPrint,tab,setTab,selectedCharId,setSelectedCharId,showHomebrew,setShowHomebrew}) {
+// Bottom tab bar (mobile). All icons are same-size SVGs so they line up on every device.
+function MobileTabBar({tab,onNavigate,style}) {
+  const line=(...children)=>React.createElement('svg',{viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':'true'},...children);
+  const p=d=>React.createElement('path',{d});
+  const icons={
+    spells:React.createElement('svg',{viewBox:'0 0 24 24','aria-hidden':'true'},
+      React.createElement('path',{fill:'currentColor',d:'M12 1.5c.5 5.2 2.3 9 10.5 10.5-8.2 1.5-10 5.3-10.5 10.5-.5-5.2-2.3-9-10.5-10.5C9.7 10.5 11.5 6.7 12 1.5z'})),
+    characters:line(p('M14.5 17.5 3 6V3h3l11.5 11.5'),p('m13 19 6-6'),p('m16 16 4 4'),p('m19 21 2-2'),p('M14.5 6.5 18 3h3v3l-3.5 3.5'),p('m5 14 4 4'),p('m7 17-3 3'),p('m3 19 2 2')),
+    settings:line(React.createElement('circle',{cx:12,cy:12,r:3}),
+      p('M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'))
+  };
+  const tabs=[['spells','Spells'],['characters','Characters'],['settings','Settings']];
+  return React.createElement('nav',{className:'tab-bar',style},
+    ...tabs.map(([id,label])=>React.createElement('button',{key:id,className:'tab-btn'+(tab===id?' active':''),'aria-current':tab===id?'page':undefined,onClick:()=>onNavigate(id)},
+      React.createElement('span',{className:'tab-icon'},icons[id]),
+      React.createElement('span',{className:'tab-label'},label)
+    ))
+  );
+}
+
+function MobileApp({dark,themeMode,setThemeMode,search,setSearch,filters,setFilters,filtered,showTutorial,setShowTutorial,showPrint,setShowPrint,tab,setTab,selectedCharId,setSelectedCharId,showHomebrew,setShowHomebrew}) {
   const [selected,setSelected]=useState(null);
   const [filterOpen,setFilterOpen]=useState(false);
   const [addSpellTarget,setAddSpellTarget]=useState(null);
@@ -1753,7 +1837,7 @@ function MobileApp({dark,setDark,search,setSearch,filters,setFilters,filtered,sh
     tab==='spells'&&React.createElement('div',{className:'m-scroll'},
       React.createElement(GroupedList,{spells:filtered,selected,onSelect:setSelected,onAddSpell:spell=>setAddSpellTarget(spell)})
     ),
-    tab==='characters'&&React.createElement('div',{style:{marginTop:'56px',height:`calc(100dvh - 56px - var(--tab-h))`,overflowY:'auto'}},
+    tab==='characters'&&React.createElement('div',{style:{marginTop:'56px',height:`calc(100dvh - 56px - var(--tab-total))`,overflowY:'auto'}},
       React.createElement(CharactersPage,{isMobile:true,selectedCharId,setSelectedCharId})
     ),
     // Spell detail overlay
@@ -1770,26 +1854,10 @@ function MobileApp({dark,setDark,search,setSearch,filters,setFilters,filtered,sh
         React.createElement('div',{className:'m-detail-body',style:{flex:1,overflowY:'auto',WebkitOverflowScrolling:'touch'}},
           React.createElement(DetailContent,{spell:selected})
         ),
-        React.createElement('nav',{className:'tab-bar',style:{position:'relative',flexShrink:0,zIndex:601}},
-          React.createElement('button',{className:'tab-btn active',onClick:()=>navigateToTab('spells')},
-            React.createElement('span',{className:'tab-icon tab-icon-spells'},'✦'),
-            React.createElement('span',{className:'tab-label'},'Spells')
-          ),
-          React.createElement('button',{className:'tab-btn',onClick:()=>navigateToTab('characters')},
-            React.createElement('span',{className:'tab-icon'},'⚔'),
-            React.createElement('span',{className:'tab-label'},'Characters')
-          ),
-          React.createElement('button',{className:'tab-btn',onClick:()=>navigateToTab('settings')},
-            React.createElement('svg',{width:22,height:22,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round'},
-              React.createElement('circle',{cx:12,cy:12,r:3}),
-              React.createElement('path',{d:'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'})
-            ),
-            React.createElement('span',{className:'tab-label'},'Settings')
-          )
-        )
+        React.createElement(MobileTabBar,{tab:'spells',onNavigate:navigateToTab,style:{position:'relative',flexShrink:0,zIndex:601}})
       )
     ),
-    tab==='settings'&&React.createElement(SettingsPage,{dark,setDark,onShowAbout:()=>setShowAbout(true),onShowTutorial:()=>setShowTutorial(true)}),
+    tab==='settings'&&React.createElement(SettingsPage,{themeMode,setThemeMode,onShowAbout:()=>setShowAbout(true),onShowTutorial:()=>setShowTutorial(true)}),
     addSpellTarget&&React.createElement(AddSpellPopup,{spell:addSpellTarget,onClose:()=>setAddSpellTarget(null),isMobile:true}),
     // About modal
     showAbout&&React.createElement('div',{
@@ -1821,23 +1889,7 @@ function MobileApp({dark,setDark,search,setSearch,filters,setFilters,filtered,sh
       )
     ),
     // Tab bar
-    React.createElement('nav',{className:'tab-bar'},
-      React.createElement('button',{className:`tab-btn${tab==='spells'?' active':''}`,onClick:()=>navigateToTab('spells')},
-        React.createElement('span',{className:'tab-icon tab-icon-spells'},'✦'),
-        React.createElement('span',{className:'tab-label'},'Spells')
-      ),
-      React.createElement('button',{className:`tab-btn${tab==='characters'?' active':''}`,onClick:()=>navigateToTab('characters')},
-        React.createElement('span',{className:'tab-icon'},'⚔'),
-        React.createElement('span',{className:'tab-label'},'Characters')
-      ),
-      React.createElement('button',{className:`tab-btn${tab==='settings'?' active':''}`,onClick:()=>navigateToTab('settings')},
-        React.createElement('svg',{width:22,height:22,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round'},
-          React.createElement('circle',{cx:12,cy:12,r:3}),
-          React.createElement('path',{d:'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'})
-        ),
-        React.createElement('span',{className:'tab-label'},'Settings')
-      )
-    )
+    React.createElement(MobileTabBar,{tab,onNavigate:navigateToTab})
   );
 }
 
@@ -1880,7 +1932,7 @@ function ResizeHandle({getWidth, setWidth, min, max, invert, onReset}) {
 // ══════════════════════════════════════════════════════════════
 // DESKTOP APP
 // ══════════════════════════════════════════════════════════════
-function DesktopApp({dark,setDark,search,setSearch,filters,setFilters,filtered,showTutorial,setShowTutorial,showPrint,setShowPrint,tab,setTab,selectedCharId,setSelectedCharId,showHomebrew,setShowHomebrew}) {
+function DesktopApp({dark,themeMode,setThemeMode,search,setSearch,filters,setFilters,filtered,showTutorial,setShowTutorial,showPrint,setShowPrint,tab,setTab,selectedCharId,setSelectedCharId,showHomebrew,setShowHomebrew}) {
   const [selected,setSelected]=useState(null);
   const [addSpellTarget,setAddSpellTarget]=useState(null);
   const [showSettings,setShowSettings]=useState(false);
@@ -2003,17 +2055,10 @@ function DesktopApp({dark,setDark,search,setSearch,filters,setFilters,filtered,s
         React.createElement('div',{style:{padding:'14px 16px 10px',fontSize:'13px',fontWeight:700,color:'var(--text3)',letterSpacing:'0.06em',textTransform:'uppercase',borderBottom:'1px solid var(--border2)'}},'Display'),
         React.createElement('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'14px 16px'}},
           React.createElement('div',null,
-            React.createElement('div',{style:{fontSize:'15px',fontWeight:600,color:'var(--text)'}},'Light Theme'),
-            React.createElement('div',{style:{fontSize:'12px',color:'var(--text3)',marginTop:'2px'}},'Use light theme')
+            React.createElement('div',{style:{fontSize:'15px',fontWeight:600,color:'var(--text)'}},'Appearance'),
+            React.createElement('div',{style:{fontSize:'12px',color:'var(--text3)',marginTop:'2px'}},themeMode==='system'?'Matches your device':'Always '+themeMode)
           ),
-          React.createElement('button',{
-            onClick:()=>setDark(d=>!d),
-            style:{width:'44px',height:'26px',borderRadius:'13px',border:'none',cursor:'pointer',position:'relative',
-              background:!dark?'#1a3a5c':'rgba(180,180,180,0.3)',transition:'background 0.2s',flexShrink:0}
-          },
-            React.createElement('span',{style:{position:'absolute',top:'3px',left:!dark?'21px':'3px',width:'20px',height:'20px',borderRadius:'50%',
-              background:'#fff',transition:'left 0.2s',boxShadow:'0 1px 3px rgba(0,0,0,0.3)'}})
-          )
+          React.createElement(ThemePicker,{mode:themeMode,setMode:setThemeMode})
         ),
         React.createElement('div',{style:{padding:'14px 16px 10px',fontSize:'13px',fontWeight:700,color:'var(--text3)',letterSpacing:'0.06em',textTransform:'uppercase',borderBottom:'1px solid var(--border2)',borderTop:'1px solid var(--border2)'}},'Help'),
         React.createElement('button',{
@@ -2946,9 +2991,9 @@ const TUTORIAL_STEPS = [
   {icon:'📖', title:'Spell Details', desc:'Tap or click any spell row to open the full spell detail view with casting time, range, components, duration, flavor text, and full rules text.'},
   {icon:'+', title:'Add to Character', desc:'Use the + button from the spell list or detail view to add a spell to one of your characters\' Known Spells without leaving the page.'},
   {icon:'⚔', title:'Characters', desc:'Create characters with class, race, levels, and subclass, then open them to track spell slots, known spells, prepared spells, rote spells, spell attack, and spell save DC.'},
-  {icon:'📚', title:'Homebrew Spells', desc:'Use the book icon from the Spells page to open Homebrew Spells. You can create custom spells, edit them later, and open them in the same detail layout as standard spells.'},
+  {icon:'📚', title:'Homebrew Spells', desc:'Use the book icon from the Spells page to open Homebrew Spells. Create custom spells, edit them later, and open them in the same detail layout as standard spells. The cloud buttons in the top corner export your homebrew spells to a file and import them from one, which is handy for sharing with your table or moving to a new device.'},
   {icon:'🖨', title:'Print Spell Cards', desc:'Use the printer button on the Spells page to generate printable spell cards, choose layouts and sizes, preview the cards, and export a PDF.'},
-  {icon:'⚙', title:'Settings', desc:'Open Settings for Light Theme, this tutorial, and app info in About. Your characters, homebrew spells, and print settings are saved locally in your browser.'},
+  {icon:'⚙', title:'Settings', desc:'Open Settings to choose Appearance (System follows your device, or pick Light or Dark), replay this tutorial, and read About. Your characters, homebrew spells, and print settings are saved on this device.'},
 ];
 
 function TutorialOverlay({onClose}) {
@@ -3062,7 +3107,7 @@ function HomebrewSpellForm({initial,onSave,onClose}) {
       React.createElement('div',{style:{width:'40px',flexShrink:0}})
     ),
     React.createElement('div',{className:'homebrew-body'},
-      React.createElement('div',{className:'create-body',style:{paddingBottom:'calc(40px + var(--tab-h) + env(safe-area-inset-bottom))'}},
+      React.createElement('div',{className:'create-body',style:{paddingBottom:'calc(40px + var(--tab-total))'}},
         // Name
         React.createElement('div',{className:'create-field'},
           React.createElement('input',{className:'create-input',placeholder:'Spell Name',value:name,onChange:e=>setName(e.target.value)})
@@ -3178,6 +3223,42 @@ function HomebrewPage({onClose}) {
     setSpells(prev=>{ const next=prev.filter(s=>s.id!==id); saveHomebrewSpells(next); return next; });
   };
 
+  const fileInputRef=useRef(null);
+  const handleExport=()=>{
+    if(spells.length===0){ window.alert('You have no homebrew spells to export yet.'); return; }
+    exportHomebrewFile(spells);
+  };
+  const handleImportFile=e=>{
+    const file=e.target.files&&e.target.files[0];
+    e.target.value='';
+    if(!file) return;
+    if(file.size>HB_MAX_FILE_BYTES){ window.alert('That file is too large to be a spell export.'); return; }
+    const reader=new FileReader();
+    reader.onerror=()=>window.alert("Couldn't read that file.");
+    reader.onload=()=>{
+      let incoming;
+      try{ incoming=parseHomebrewFile(String(reader.result)); }
+      catch(err){ window.alert(err.message); return; }
+      if(incoming.length===0){ window.alert('No usable spells were found in that file.'); return; }
+      const existing=new Set(spells.map(s=>(s.name||'').toLowerCase()));
+      let nextId=Math.max(Date.now(),...spells.map(s=>Number(s.id)||0))+1;
+      const added=[];let skipped=0;
+      incoming.forEach(sp=>{
+        const key=sp.name.toLowerCase();
+        if(existing.has(key)){ skipped++; return; }
+        existing.add(key);
+        added.push({...sp,id:nextId++});
+      });
+      if(added.length){
+        setSpells(prev=>{ const next=[...prev,...added]; saveHomebrewSpells(next); return next; });
+      }
+      const msg=[`Imported ${added.length} spell${added.length===1?'':'s'}.`];
+      if(skipped) msg.push(`Skipped ${skipped} you already have (same name).`);
+      window.alert(msg.join(' '));
+    };
+    reader.readAsText(file);
+  };
+
   // Icons
   const scrollPlusSvg=React.createElement('svg',{width:48,height:48,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.5,strokeLinecap:'round',strokeLinejoin:'round'},
     React.createElement('path',{d:'M4 19.5A2.5 2.5 0 0 1 6.5 17H20'}),
@@ -3210,9 +3291,10 @@ function HomebrewPage({onClose}) {
     React.createElement('div',{className:'homebrew-header'},
       React.createElement('button',{className:'homebrew-back-btn','aria-label':'Back',onClick:onClose},'←'),
       React.createElement('div',{className:'homebrew-title'},'Homebrew Spells'),
-      React.createElement('div',{style:{display:'flex',alignItems:'center',gap:'10px',color:'var(--text3)',flexShrink:0}},
-        cloudUpSvg,
-        cloudDownSvg
+      React.createElement('div',{style:{display:'flex',alignItems:'center',gap:'4px',flexShrink:0}},
+        React.createElement('button',{className:'hb-action-btn',type:'button',title:'Export homebrew spells','aria-label':'Export homebrew spells',onClick:handleExport},cloudUpSvg),
+        React.createElement('button',{className:'hb-action-btn',type:'button',title:'Import homebrew spells','aria-label':'Import homebrew spells',onClick:()=>fileInputRef.current&&fileInputRef.current.click()},cloudDownSvg),
+        React.createElement('input',{ref:fileInputRef,type:'file',accept:'.json,application/json',style:{display:'none'},onChange:handleImportFile})
       )
     ),
     // Action row — only when spells exist
@@ -3267,7 +3349,17 @@ function HomebrewPage({onClose}) {
 // ROOT
 // ══════════════════════════════════════════════════════════════
 function App() {
-  const [dark,setDark]=useState(true);
+  const [themeMode,setThemeModeState]=useState(loadThemeMode);
+  const [systemDark,setSystemDark]=useState(()=>!window.matchMedia||window.matchMedia('(prefers-color-scheme: dark)').matches);
+  useEffect(()=>{
+    if(!window.matchMedia) return;
+    const mq=window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange=e=>setSystemDark(e.matches);
+    if(mq.addEventListener) mq.addEventListener('change',onChange); else mq.addListener(onChange);
+    return ()=>{ if(mq.removeEventListener) mq.removeEventListener('change',onChange); else mq.removeListener(onChange); };
+  },[]);
+  const setThemeMode=mode=>{ setThemeModeState(mode); saveThemeMode(mode); };
+  const dark=themeMode==='system'?systemDark:themeMode==='dark';
   const [showSplash,setShowSplash]=useState(true);
   const [showTutorial,setShowTutorial]=useState(false);
   const [showPrint,setShowPrint]=useState(false);
@@ -3276,9 +3368,9 @@ function App() {
   const [tab,setTab]=useState('spells');
   const [selectedCharId,setSelectedCharId]=useState(null);
   const [showHomebrew,setShowHomebrew]=useState(false);
-  useEffect(()=>{ document.body.classList.toggle('light',!dark); },[dark]);
+  useEffect(()=>{ document.body.classList.toggle('light',!dark); document.documentElement.style.colorScheme=dark?'dark':'light'; },[dark]);
   const filtered=useFiltered(search,filters);
-  const shared={dark,setDark,search,setSearch,filters,setFilters,filtered,showTutorial,setShowTutorial,showPrint,setShowPrint,tab,setTab,selectedCharId,setSelectedCharId,showHomebrew,setShowHomebrew};
+  const shared={dark,themeMode,setThemeMode,search,setSearch,filters,setFilters,filtered,showTutorial,setShowTutorial,showPrint,setShowPrint,tab,setTab,selectedCharId,setSelectedCharId,showHomebrew,setShowHomebrew};
   return React.createElement('div',null,
     showSplash&&React.createElement(SplashScreen,{onDismiss:()=>setShowSplash(false)}),
     React.createElement(DesktopApp,shared),
