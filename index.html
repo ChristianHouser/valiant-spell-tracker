@@ -1131,6 +1131,7 @@ function CharacterDetail({character, onBack, onUpdate}) {
   const [spellSaveDC, setSpellSaveDC] = useState(character.spellSaveDC || 0);
   const [editingChar, setEditingChar] = useState(false);
   const [roteSpells, setRoteSpells] = useState(character.roteSpells || []);
+  const [roteFreeUsed, setRoteFreeUsed] = useState(character.roteFreeUsed || []); // Spell Mastery free casts spent
   const [expandedCircle, setExpandedCircle] = useState(null);
   const [headerHeight, setHeaderHeight] = useState(0);
   const [scrollY, setScrollY] = useState(0);
@@ -1168,7 +1169,7 @@ function CharacterDetail({character, onBack, onUpdate}) {
   const classLabel = character.classes.map(c=>{const lv=parseInt(character.levels[c]||0);return lv>0?c+' '+lv:c;}).join(' / ');
   const CIRCLE_NAMES=['Cantrip','1st Circle','2nd Circle','3rd Circle','4th Circle','5th Circle','6th Circle','7th Circle','8th Circle','9th Circle'];
 
-  saveRef.current=(updates)=>{if(onUpdate)onUpdate({...character,usedSlots,knownSpells,preparedSpells,spellsPreparedCount,spellAttack,spellSaveDC,roteSpells,...updates});};
+  saveRef.current=(updates)=>{if(onUpdate)onUpdate({...character,usedSlots,knownSpells,preparedSpells,spellsPreparedCount,spellAttack,spellSaveDC,roteSpells,roteFreeUsed,...updates});};
 
   useEffect(()=>{document.body.style.overflow='hidden';return()=>{document.body.style.overflow='';};},[]);
   useEffect(()=>{ if(viewingSpell){ return pushBack(()=>setViewingSpell(null)); } },[!!viewingSpell]);
@@ -1232,10 +1233,14 @@ function CharacterDetail({character, onBack, onUpdate}) {
     const wasKnown=knownSpells.includes(n);
     const nk=wasKnown?knownSpells.filter(x=>x!==n):[...knownSpells,n];
     const np=wasKnown?preparedSpells.filter(x=>x!==n):preparedSpells;
-    setKnownSpells(nk);setPreparedSpells(np);saveRef.current({knownSpells:nk,preparedSpells:np});
+    const nr=wasKnown?roteSpells.filter(x=>x!==n):roteSpells;
+    const nf=wasKnown?roteFreeUsed.filter(x=>x!==n):roteFreeUsed;
+    setKnownSpells(nk);setPreparedSpells(np);setRoteSpells(nr);setRoteFreeUsed(nf);
+    saveRef.current({knownSpells:nk,preparedSpells:np,roteSpells:nr,roteFreeUsed:nf});
   };
   const togglePrepared=(n)=>{
     if(!knownSpells.includes(n))return;
+    if(preparedSpells.includes(n)&&isRote(n)){ window.alert('Rote spells are always prepared. Tap "Rote" first if you want to change it.'); return; }
     const np=preparedSpells.includes(n)?preparedSpells.filter(x=>x!==n):[...preparedSpells,n];
     setPreparedSpells(np);saveRef.current({preparedSpells:np});
   };
@@ -1244,7 +1249,7 @@ function CharacterDetail({character, onBack, onUpdate}) {
     if(expandedCircle!==circle){setExpandedCircle(circle);return;}
     if(usedSlots[idx]<total){const n=[...usedSlots];n[idx]++;setUsedSlots(n);saveRef.current({usedSlots:n});}
   };
-  const resetSlots=()=>{const n=Array(9).fill(0);setUsedSlots(n);setExpandedCircle(null);saveRef.current({usedSlots:n});};
+  const resetSlots=()=>{const n=Array(9).fill(0);setUsedSlots(n);setExpandedCircle(null);setRoteFreeUsed([]);saveRef.current({usedSlots:n,roteFreeUsed:[]});};
 
   function groupByLevel(spells){const g=[];let cur=null;spells.forEach(s=>{if(!cur||cur.level!==s.level){cur={level:s.level,spells:[]};g.push(cur);}cur.spells.push(s);});return g;}
 
@@ -1257,27 +1262,55 @@ function CharacterDetail({character, onBack, onUpdate}) {
   const filteredClass=applyDetailFilters(classSpells);
   const filteredKnown=applyDetailFilters(knownObjs);
   const filteredPrepared=applyDetailFilters(preparedObjs);
-  // Auto-count prepared spells: exclude cantrips and Cleric always-prepared domain spells
+  // ── Wizard Rote Spell (PG1): at wizard 5/9/13/17 choose one 1st/2nd/3rd/4th-circle Arcane spell
+  // from your spellbook. It is always prepared and doesn't count against spells you can prepare.
+  // Spell Mastery (18th): cast each rote spell once at its lowest circle without a slot, per rest.
+  const wizardLevel=parseInt(character.levels&&character.levels['Wizard']||0);
+  const roteSlots=wizardLevel>=17?[1,2,3,4]:wizardLevel>=13?[1,2,3]:wizardLevel>=9?[1,2]:wizardLevel>=5?[1]:[];
+  const canRote=s=>!!s&&character.classes.includes('Wizard')&&roteSlots.includes(s.level)&&(s.traditions||[]).includes('Arcane');
+  const activeRote=roteSpells.filter(n=>knownSpells.includes(n)&&canRote(SPELLS_DATA.find(x=>x.name===n)));
+  const isRote=n=>activeRote.includes(n);
+  const hasSpellMastery=character.classes.includes('Wizard')&&wizardLevel>=18;
+  const toggleRote=(spellName,circleLevel)=>{
+    let nr=activeRote.slice();
+    if(nr.includes(spellName)) nr=nr.filter(n=>n!==spellName);
+    else{
+      nr=nr.filter(n=>{const sp=SPELLS_DATA.find(x=>x.name===n);return !(sp&&sp.level===circleLevel);});
+      nr.push(spellName);
+    }
+    const np=nr.includes(spellName)&&!preparedSpells.includes(spellName)?[...preparedSpells,spellName]:preparedSpells;
+    const nf=roteFreeUsed.filter(n=>nr.includes(n));
+    setRoteSpells(nr);setPreparedSpells(np);setRoteFreeUsed(nf);
+    saveRef.current({roteSpells:nr,preparedSpells:np,roteFreeUsed:nf});
+  };
+  const toggleFreeCast=n=>{
+    const nf=roteFreeUsed.includes(n)?roteFreeUsed.filter(x=>x!==n):[...roteFreeUsed,n];
+    setRoteFreeUsed(nf);saveRef.current({roteFreeUsed:nf});
+  };
+  const CIRCLE_ORD=['','1st','2nd','3rd','4th'];
+  const roteControls=s=>{
+    if(!canRote(s)) return null;
+    const on=isRote(s.name);
+    const chip=(label,active,onClick,title)=>React.createElement('button',{type:'button',title,onClick:e=>{e.stopPropagation();onClick();},
+      style:{fontSize:'9px',fontWeight:600,padding:'2px 6px',borderRadius:'6px',cursor:'pointer',whiteSpace:'nowrap',fontFamily:'Inter,sans-serif',lineHeight:'1.3',flexShrink:0,
+        border:'1px solid '+(active?'rgba(255,255,255,0.6)':'var(--border2)'),background:active?'#1a3a5c':'transparent',color:active?'#fff':'var(--text2)'}},label);
+    return [
+      chip(on?'★ Rote':'Make Rote',on,()=>toggleRote(s.name,s.level),on?'Remove rote status':`Make this your ${CIRCLE_ORD[s.level]}-circle rote spell`),
+      on&&hasSpellMastery&&chip(roteFreeUsed.includes(s.name)?'Free cast used':'Free cast ready',!roteFreeUsed.includes(s.name),()=>toggleFreeCast(s.name),'Spell Mastery: cast once at its lowest circle without a slot; resets after a short or long rest')
+    ];
+  };
+  const roteNote=s=>isRote(s.name)&&React.createElement('div',{style:{fontSize:'10px',color:'var(--text2)',fontStyle:'italic',marginTop:'2px',lineHeight:'1.4',whiteSpace:'normal'}},
+    'Rote spell: always prepared and doesn\'t count against the number of spells you can prepare'+(hasSpellMastery?'. Spell Mastery lets you cast it once per rest without a slot.':''));
+
+  // Auto-count prepared spells: exclude cantrips, Cleric always-prepared domain spells, and wizard rote spells
   const autoPreparedCount=useMemo(()=>
     SPELLS_DATA.filter(s=>
       preparedSpells.includes(s.name)&&
       s.level>0&&
-      !(character.classes.includes('Cleric')&&subclassSpells.includes(s.name))
+      !(character.classes.includes('Cleric')&&subclassSpells.includes(s.name))&&
+      !isRote(s.name)
     ).length
-  ,[preparedSpells,subclassSpells,character.classes]);
-  // Wizard rote spell slots by level
-  const wizardLevel=parseInt(character.levels&&character.levels['Wizard']||0);
-  const roteSlots=wizardLevel>=17?[1,2,3,4]:wizardLevel>=13?[1,2,3]:wizardLevel>=9?[1,2]:wizardLevel>=5?[1]:[];
-  const toggleRote=(spellName,circleLevel)=>{
-    let nr=[...roteSpells];
-    if(nr.includes(spellName)){nr=nr.filter(n=>n!==spellName);}
-    else{
-      const sameCircle=SPELLS_DATA.find(s=>nr.includes(s.name)&&s.level===circleLevel);
-      if(sameCircle)nr=nr.filter(n=>n!==sameCircle.name);
-      nr.push(spellName);
-    }
-    setRoteSpells(nr);saveRef.current({roteSpells:nr});
-  };
+  ,[preparedSpells,subclassSpells,character.classes,activeRote.join('|')]);
 
   // Inline slot circles — same line as circle header
   function SlotCircles({circle}){
@@ -1363,9 +1396,10 @@ function CharacterDetail({character, onBack, onUpdate}) {
     const label = btnActive ? (btnLabel==='Know' ? 'Known' : 'Prepared') : btnLabel;
     return React.createElement('div',{className:'spell-row',style:{paddingLeft:'10px',alignItems:'flex-start'}},
       React.createElement('div',{className:'spell-info',onClick:()=>onOpen(s),style:{cursor:'pointer'}},
-        React.createElement('div',{className:'spell-name'},s.name),
+        React.createElement('div',{className:'spell-name',style:btnLabel==='Prepare'&&canRote(s)?{display:'flex',alignItems:'center',gap:'6px',flexWrap:'wrap'}:undefined},s.name,...(btnLabel==='Prepare'?(roteControls(s)||[]):[])),
         React.createElement('div',{className:'spell-meta'},[s.school,(s.castingTime&&s.castingTime.toLowerCase().includes('bonus'))?'Bonus Action':null].filter(Boolean).join(' · ')),
         s.isConcentration&&React.createElement('div',{className:'spell-meta',style:{color:'var(--accent)',fontStyle:'italic',overflow:'visible',whiteSpace:'normal'}},'Concentration'),
+        btnLabel==='Prepare'&&roteNote(s),
         (btnLabel==='Prepare'&&character.classes.includes('Cleric')&&subclassSpells.includes(s.name))&&React.createElement('div',{style:{fontSize:'10px',color:'var(--text2)',fontStyle:'italic',marginTop:'2px',lineHeight:'1.4',whiteSpace:'normal'}},'Always prepared from Cleric ('+character.subclass+') and doesn\'t count against the number of spells you can prepare each day'),
         (s.tags&&s.tags.length>0)&&React.createElement('div',{style:{display:'flex',flexWrap:'wrap',gap:'4px',marginTop:'4px'}},
           s.tags.map(t=>React.createElement('span',{key:t,style:{fontSize:'10px',fontWeight:600,letterSpacing:'0.06em',textTransform:'uppercase',background:'var(--bg2)',border:'1px solid var(--border2)',borderRadius:'20px',padding:'2px 8px',color:'var(--text2)'}},(t))))
@@ -1409,16 +1443,11 @@ function CharacterDetail({character, onBack, onUpdate}) {
       React.createElement('div',{className:'spell-info',onClick:()=>onOpen(s),style:{cursor:'pointer'}},
         React.createElement('div',{className:'spell-name',style:{display:'flex',alignItems:'center',gap:'6px',flexWrap:'wrap'}},
           s.name,
-          (character.classes.includes('Wizard')&&roteSlots.includes(s.level)&&s.traditions&&s.traditions.includes('Arcane'))&&React.createElement('button',{
-            onClick:(e)=>{e.stopPropagation();toggleRote(s.name,s.level);},
-            style:{fontSize:'9px',fontWeight:600,padding:'2px 6px',borderRadius:'6px',cursor:'pointer',whiteSpace:'nowrap',fontFamily:'Inter,sans-serif',lineHeight:'1.3',flexShrink:0,
-              border:'1px solid '+(roteSpells.includes(s.name)?'rgba(255,255,255,0.6)':'var(--border2)'),
-              background:roteSpells.includes(s.name)?'#1a3a5c':'transparent',
-              color:roteSpells.includes(s.name)?'#fff':'var(--text2)'}
-          },roteSpells.includes(s.name)?'Rote':'Rote Spell')
+          ...(roteControls(s)||[])
         ),
         React.createElement('div',{className:'spell-meta'},[s.school,(s.castingTime&&s.castingTime.toLowerCase().includes('bonus'))?'Bonus Action':null].filter(Boolean).join(' · ')),
         s.isConcentration&&React.createElement('div',{className:'spell-meta',style:{color:'var(--accent)',fontStyle:'italic',overflow:'visible',whiteSpace:'normal'}},'Concentration'),
+        roteNote(s),
         (character.classes.includes('Cleric')&&subclassSpells.includes(s.name))&&React.createElement('div',{style:{fontSize:'10px',color:'var(--text2)',fontStyle:'italic',marginTop:'2px',lineHeight:'1.4',whiteSpace:'normal'}},'Always prepared from Cleric ('+character.subclass+') and doesn\'t count against the number of spells you can prepare each day'),
         (s.tags&&s.tags.length>0)&&React.createElement('div',{style:{display:'flex',flexWrap:'wrap',gap:'4px',marginTop:'4px'}},
           s.tags.map(t=>React.createElement('span',{key:t,style:{fontSize:'10px',fontWeight:600,letterSpacing:'0.06em',textTransform:'uppercase',background:'var(--bg2)',border:'1px solid var(--border2)',borderRadius:'20px',padding:'2px 8px',color:'var(--text2)'}},(t))))
@@ -1611,7 +1640,7 @@ function CharacterDetail({character, onBack, onUpdate}) {
       character,
       onClose:()=>setEditingChar(false),
       onSave:(updated)=>{
-        const merged={...updated,usedSlots,knownSpells,preparedSpells,spellsPreparedCount,spellAttack,spellSaveDC,roteSpells};
+        const merged={...updated,usedSlots,knownSpells,preparedSpells,spellsPreparedCount,spellAttack,spellSaveDC,roteSpells,roteFreeUsed};
         onUpdate(merged);
         setEditingChar(false);
       }
