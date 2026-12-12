@@ -46,6 +46,8 @@ body {
 .chip { padding: 4px 12px; border-radius: 20px; border: 1px solid var(--border2); background: transparent; color: var(--text2); font-family: 'Inter', sans-serif; font-size: 13px; cursor: pointer; transition: background 0.08s, color 0.08s, border-color 0.08s; -webkit-tap-highlight-color: transparent; white-space: nowrap; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 @media (hover: hover) { .chip:hover { border-color: var(--accent2); color: var(--text); } }
 .chip.on { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+.chip.locked { opacity: 0.45; }
+.pro-badge { display: inline-block; font-family: 'Inter', sans-serif; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; line-height: 1; padding: 3px 6px; border-radius: 6px; background: var(--accent); color: #fff; margin-left: 6px; vertical-align: middle; text-transform: uppercase; }
 .chip.on.t-arcane { background: rgba(124,111,212,0.15); border-color: var(--arcane); color: var(--arcane); }
 .chip.on.t-divine { background: rgba(212,160,67,0.15); border-color: var(--divine); color: var(--divine); }
 .chip.on.t-primordial { background: rgba(93,170,111,0.15); border-color: var(--primordial); color: var(--primordial); }
@@ -375,6 +377,79 @@ function loadChars() {
 function saveChars(chars) {
   try { localStorage.setItem('tov_characters', JSON.stringify(chars)); } catch {}
 }
+// ── Free vs Pro ─────────────────────────────────────────────────
+// Until store purchases (RevenueCat) are wired in, Pro is a developer test switch.
+// Open the app once with ?dev=1 to reveal the switch in Settings.
+const FREE_LIMITS={characters:1,homebrew:3};
+// Testing phase: everyone is Pro by default. Set to false when store purchases go live.
+const DEFAULT_PRO=true;
+const PRO_FILTER_KEYS=['selSave','selCast'];
+const ProContext=React.createContext({isPro:false,openPaywall:()=>{},devMode:false,setDevPro:()=>{}});
+function useEntitlement(){ return React.useContext(ProContext); }
+function loadDevPro(){ try{ const v=localStorage.getItem('tov_dev_pro'); return v===null?null:v==='1'; }catch{ return null; } }
+function saveDevPro(v){ try{ localStorage.setItem('tov_dev_pro',v?'1':'0'); }catch{} }
+function loadDevMode(){
+  try{
+    const q=new URLSearchParams(location.search).get('dev');
+    if(q==='1') localStorage.setItem('tov_dev','1');
+    if(q==='0') localStorage.removeItem('tov_dev');
+    return localStorage.getItem('tov_dev')==='1';
+  }catch{ return false; }
+}
+function ProBadge(){ return React.createElement('span',{className:'pro-badge'},'Pro'); }
+
+const PAYWALL_REASONS={
+  characters:`Free includes ${FREE_LIMITS.characters} character. Pro lets you create as many as you like.`,
+  homebrew:`Free includes ${FREE_LIMITS.homebrew} homebrew spells. Pro removes the limit.`,
+  filters:'Saving Throw and Casting Time filters are part of Pro.',
+  print:'Advanced print layouts are part of Pro.'
+};
+function PaywallModal({reason,onClose}){
+  useEffect(()=>pushBack(onClose),[]);
+  const perks=[
+    ['Unlimited characters',`Free: ${FREE_LIMITS.characters}`],
+    ['Unlimited homebrew spells',`Free: ${FREE_LIMITS.homebrew}`],
+    ['Saving Throw & Casting Time filters',''],
+    ['Print a character\'s spells in one tap, custom fonts & text size',''],
+    ['Cloud sync across your devices','Sign in with email, Google, or Apple']
+  ];
+  return React.createElement('div',{onClick:onClose,style:{position:'fixed',inset:0,zIndex:9000,background:'rgba(0,0,0,0.7)',display:'flex',alignItems:'flex-end',justifyContent:'center'}},
+    React.createElement('div',{role:'dialog','aria-modal':'true','aria-label':'Valiant Pro',onClick:e=>e.stopPropagation(),
+      style:{width:'100%',maxWidth:'480px',background:'var(--bg2)',borderRadius:'20px 20px 0 0',padding:'24px 24px calc(24px + env(safe-area-inset-bottom, 0px))',maxHeight:'85vh',overflowY:'auto',border:'1px solid var(--border2)'}},
+      React.createElement('div',{style:{width:'36px',height:'4px',background:'var(--border2)',borderRadius:'2px',margin:'0 auto 18px'}}),
+      React.createElement('div',{style:{fontSize:'40px',color:'var(--accent)',textAlign:'center',lineHeight:1,marginBottom:'10px'}},'✦'),
+      React.createElement('div',{style:{fontFamily:"'Cinzel',serif",fontSize:'22px',fontWeight:600,color:'var(--text)',textAlign:'center'}},'Valiant Pro'),
+      reason&&PAYWALL_REASONS[reason]&&React.createElement('div',{style:{fontSize:'14px',color:'var(--text2)',textAlign:'center',margin:'8px 0 4px',lineHeight:1.5}},PAYWALL_REASONS[reason]),
+      React.createElement('div',{style:{margin:'18px 0',display:'flex',flexDirection:'column',gap:'10px'}},
+        perks.map(([t,sub])=>React.createElement('div',{key:t,style:{display:'flex',gap:'10px',alignItems:'flex-start'}},
+          React.createElement('span',{style:{color:'var(--accent)',fontWeight:700,lineHeight:'20px'}},'✓'),
+          React.createElement('div',null,
+            React.createElement('div',{style:{fontSize:'14px',color:'var(--text)',lineHeight:'20px'}},t),
+            sub&&React.createElement('div',{style:{fontSize:'12px',color:'var(--text3)'}},sub)
+          )
+        ))
+      ),
+      React.createElement('div',{style:{fontSize:'13px',color:'var(--text3)',textAlign:'center',marginBottom:'14px'}},'No ads, ever — on Free or Pro.'),
+      React.createElement('button',{disabled:true,style:{width:'100%',padding:'13px',borderRadius:'10px',border:'1px solid var(--accent)',background:'var(--accent-bg)',color:'var(--accent)',fontSize:'15px',fontWeight:700,fontFamily:'Inter,sans-serif',opacity:0.7,cursor:'default'}},'Upgrades coming soon'),
+      React.createElement('button',{onClick:onClose,style:{width:'100%',marginTop:'10px',padding:'12px',borderRadius:'10px',border:'1px solid var(--border2)',background:'var(--bg3)',color:'var(--text)',fontSize:'15px',fontWeight:600,fontFamily:'Inter,sans-serif',cursor:'pointer'}},'Not now')
+    )
+  );
+}
+function DevProToggle(){
+  const {isPro,setDevPro,devMode}=useEntitlement();
+  if(!devMode) return null;
+  return React.createElement('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'14px 16px',borderBottom:'1px solid var(--border)',gap:'12px'}},
+    React.createElement('div',null,
+      React.createElement('div',{style:{fontSize:'15px',fontWeight:600,color:'var(--text)'}},'Developer: Pro mode'),
+      React.createElement('div',{style:{fontSize:'12px',color:'var(--text3)',marginTop:'2px'}},'Testing only. Open the app with ?dev=0 to hide this.')
+    ),
+    React.createElement('div',{role:'radiogroup','aria-label':'Plan',style:{display:'flex',background:'var(--bg3)',border:'1px solid var(--border2)',borderRadius:'10px',padding:'3px',gap:'2px',flexShrink:0}},
+      [[false,'Free'],[true,'Pro']].map(([v,label])=>React.createElement('button',{key:label,type:'button',role:'radio','aria-checked':isPro===v,onClick:()=>setDevPro(v),
+        style:{border:'none',borderRadius:'7px',padding:'6px 12px',fontSize:'13px',fontWeight:600,cursor:'pointer',fontFamily:'Inter,sans-serif',background:isPro===v?'var(--accent)':'transparent',color:isPro===v?'#fff':'var(--text2)'}},label))
+    )
+  );
+}
+
 function loadHomebrewSpells() {
   try { return JSON.parse(localStorage.getItem('tov_homebrew')||'[]'); } catch { return []; }
 }
@@ -493,7 +568,11 @@ function matchDuration(d, cat) {
   return false;
 }
 
-function useFiltered(search, filters) {
+const NO_FILTER=[];
+function useFiltered(search, rawFilters, isProOverride) {
+  const ctx=useEntitlement();
+  const isPro=isProOverride!==undefined?isProOverride:ctx.isPro;
+  const filters=isPro?rawFilters:{...rawFilters,selSave:NO_FILTER,selCast:NO_FILTER};
   const {selTrad,selLevel,selSchool,selClass,selSub,ritual,selBook,selComp,selTag,selSave,selDmg,selConc,selCast,selRange,selDur} = filters;
   return useMemo(() => {
     let s = SPELLS_DATA;
@@ -641,13 +720,20 @@ function DetailContent({spell}) {
 // ── FILTER SECTIONS ──
 function FilterSections({filters,setFilters}) {
   const {selTrad,selLevel,selSchool,selClass,selSub,ritual,selBook,selComp,selTag,selSave,selDmg,selConc,selCast,selRange,selDur}=filters;
+  const {isPro,openPaywall}=useEntitlement();
   const tog=(key,val)=>setFilters(f=>({...f,[key]:togArr(f[key],val)}));
-  const sec=(label,items,key,cls='')=>React.createElement('div',{className:'d-filter-section m-filter-section'},
-    React.createElement('span',{className:'filter-label'},label),
-    React.createElement('div',{className:'chips'},
-      items.map(t=>React.createElement('button',{key:t,className:`chip${cls?' '+cls+t.toLowerCase():''}${(filters[key]||[]).includes(t)?' on':''}`,onClick:()=>tog(key,t)},t))
-    )
-  );
+  const sec=(label,items,key,cls='')=>{
+    const locked=!isPro&&PRO_FILTER_KEYS.includes(key);
+    return React.createElement('div',{className:'d-filter-section m-filter-section'},
+      React.createElement('span',{className:'filter-label'},label,locked&&React.createElement(ProBadge)),
+      React.createElement('div',{className:'chips'},
+        items.map(t=>React.createElement('button',{key:t,
+          className:`chip${cls?' '+cls+t.toLowerCase():''}${!locked&&(filters[key]||[]).includes(t)?' on':''}${locked?' locked':''}`,
+          'aria-disabled':locked||undefined,
+          onClick:()=>locked?openPaywall('filters'):tog(key,t)},t))
+      )
+    );
+  };
   const concSec=React.createElement('div',{className:'d-filter-section m-filter-section'},
     React.createElement('span',{className:'filter-label'},'Concentration'),
     React.createElement('div',{className:'chips'},
@@ -1164,6 +1250,8 @@ function CharacterDetail({character, onBack, onUpdate}) {
 
   const knownObjs=SPELLS_DATA.filter(s=>knownSpells.includes(s.name)).sort((a,b)=>a.level-b.level||a.name.localeCompare(b.name));
   const preparedObjs=SPELLS_DATA.filter(s=>preparedSpells.includes(s.name)).sort((a,b)=>a.level-b.level||a.name.localeCompare(b.name));
+  const {isPro,openPaywall}=useEntitlement();
+  useEffect(()=>{ if(!isPro) setCdCast(''); },[isPro]);
   const cdActiveCount=(cdConc?1:0)+(cdRitual?1:0)+(cdCast?1:0)+cdDmg.length+cdTag.length;
   const applyDetailFilters=spells=>{let s=spells;if(cdConc==='yes')s=s.filter(x=>x.isConcentration);if(cdConc==='no')s=s.filter(x=>!x.isConcentration);if(cdRitual==='yes')s=s.filter(x=>x.isRitual);if(cdRitual==='no')s=s.filter(x=>!x.isRitual);if(cdCast==='reaction')s=s.filter(x=>x.castingTime&&x.castingTime.toLowerCase().includes('reaction'));if(cdCast==='bonus')s=s.filter(x=>x.castingTime&&x.castingTime.toLowerCase().includes('bonus'));if(cdDmg.length)s=s.filter(x=>cdDmg.some(d=>(x.damageTypes||[]).includes(d)));if(cdTag.length)s=s.filter(x=>cdTag.some(t=>(x.tags||[]).includes(t)));return s;};
   const filteredClass=applyDetailFilters(classSpells);
@@ -1460,8 +1548,9 @@ function CharacterDetail({character, onBack, onUpdate}) {
           (cdDmgOpen||cdTagOpen)&&React.createElement('div',{style:{position:'fixed',inset:0,zIndex:25},onClick:()=>{setCdDmgOpen(false);setCdTagOpen(false);}}),
           React.createElement('button',{className:`chip${cdConc==='yes'?' on':''}`,onClick:()=>setCdConc(c=>c==='yes'?'':'yes')},'✓ Concentration'),
           React.createElement('button',{className:`chip${cdConc==='no'?' on':''}`,onClick:()=>setCdConc(c=>c==='no'?'':'no')},'✗ Concentration'),
-          React.createElement('button',{className:`chip${cdCast==='reaction'?' on':''}`,onClick:()=>setCdCast(c=>c==='reaction'?'':'reaction')},'Reaction'),
-          React.createElement('button',{className:`chip${cdCast==='bonus'?' on':''}`,onClick:()=>setCdCast(c=>c==='bonus'?'':'bonus')},'Bonus Action'),
+          ...[['reaction','Reaction'],['bonus','Bonus Action']].map(([v,label])=>React.createElement('button',{key:v,
+            className:`chip${!isPro?' locked':cdCast===v?' on':''}`,'aria-disabled':!isPro||undefined,
+            onClick:()=>!isPro?openPaywall('filters'):setCdCast(c=>c===v?'':v)},label,!isPro&&React.createElement(ProBadge))),
           React.createElement('button',{className:`chip${cdRitual==='yes'?' on':''}`,onClick:()=>setCdRitual(c=>c==='yes'?'':'yes')},'✓ Ritual'),
           React.createElement('button',{className:`chip${cdRitual==='no'?' on':''}`,onClick:()=>setCdRitual(c=>c==='no'?'':'no')},'✗ Ritual'),
           React.createElement('div',{style:{position:'relative',zIndex:26}},
@@ -1535,6 +1624,9 @@ function CharactersPage({isMobile,selectedCharId,setSelectedCharId}) {
   const [chars,setChars]=useState(loadChars);
   const [creating,setCreating]=useState(false);
   const selectedChar=chars.find(c=>c.id===selectedCharId)||null;
+  const {isPro,openPaywall}=useEntitlement();
+  const atCharLimit=!isPro&&chars.length>=FREE_LIMITS.characters;
+  const startCreate=()=>atCharLimit?openPaywall('characters'):setCreating(true);
 
   const handleSave=char=>{
     const next=[...chars,char];
@@ -1559,8 +1651,8 @@ function CharactersPage({isMobile,selectedCharId,setSelectedCharId}) {
     React.createElement('div',{style:isMobile?{width:'100%'}:{width:'100%',maxWidth:'560px',alignSelf:'center'}},
     React.createElement('div',{className:'chars-header-row'},
       React.createElement('span',{className:'chars-title'},'Characters'),
-      chars.length>0&&React.createElement('button',{className:'add-char-btn',onClick:()=>setCreating(true)},
-        '+ New Character'
+      chars.length>0&&React.createElement('button',{className:'add-char-btn',onClick:startCreate},
+        '+ New Character',atCharLimit&&React.createElement(ProBadge)
       )
     ),
     chars.length===0
@@ -1568,7 +1660,7 @@ function CharactersPage({isMobile,selectedCharId,setSelectedCharId}) {
           React.createElement('div',{className:'chars-empty-icon'},'⚔'),
           React.createElement('div',{className:'chars-empty-text'},'No characters yet'),
           React.createElement('div',{className:'chars-empty-sub'},'Tap "+ New Character" to create one'),
-          React.createElement('button',{className:'add-char-btn',style:{marginTop:'8px'},onClick:()=>setCreating(true)},'+ New Character')
+          React.createElement('button',{className:'add-char-btn',style:{marginTop:'8px'},onClick:startCreate},'+ New Character')
         )
       : chars.map(c=>React.createElement('div',{key:c.id,className:'char-card',onClick:()=>setSelectedCharId(c.id)},
           React.createElement('div',{className:'char-avatar'},c.name.charAt(0).toUpperCase()),
@@ -1720,6 +1812,7 @@ function SettingsPage({themeMode,setThemeMode,onShowAbout,onShowTutorial}) {
   return React.createElement('div',{style:{marginTop:'56px',height:'calc(100dvh - 56px - var(--tab-total))',overflowY:'auto',background:'var(--bg)'}},
     section('Display'),
     row('Appearance',themeMode==='system'?'Matches your phone':'Always '+themeMode,React.createElement(ThemePicker,{mode:themeMode,setMode:setThemeMode})),
+    React.createElement(DevProToggle),
     section('Help'),
     React.createElement('button',{
       onClick:onShowTutorial,
@@ -2060,6 +2153,7 @@ function DesktopApp({dark,themeMode,setThemeMode,search,setSearch,filters,setFil
           ),
           React.createElement(ThemePicker,{mode:themeMode,setMode:setThemeMode})
         ),
+        React.createElement(DevProToggle),
         React.createElement('div',{style:{padding:'14px 16px 10px',fontSize:'13px',fontWeight:700,color:'var(--text3)',letterSpacing:'0.06em',textTransform:'uppercase',borderBottom:'1px solid var(--border2)',borderTop:'1px solid var(--border2)'}},'Help'),
         React.createElement('button',{
           onClick:()=>{setShowSettings(false);setShowTutorial(true);},
@@ -3202,7 +3296,10 @@ function HomebrewPage({onClose}) {
   useEffect(()=>{ return pushBack(onClose); },[]);
   useEffect(()=>{ if(selectedSpell){ return pushBack(()=>setSelectedSpell(null)); } },[selectedSpell]);
 
-  const openNew=()=>{ setEditingSpell(null); setShowForm(true); };
+  const {isPro,openPaywall}=useEntitlement();
+  const hbRoom=isPro?Infinity:Math.max(0,FREE_LIMITS.homebrew-spells.length);
+  const atHbLimit=hbRoom===0;
+  const openNew=()=>{ if(atHbLimit){ openPaywall('homebrew'); return; } setEditingSpell(null); setShowForm(true); };
   const openEdit=spell=>{ setEditingSpell(spell); setShowForm(true); };
   const closeForm=()=>{ setShowForm(false); setEditingSpell(null); };
   const openDetail=spell=>setSelectedSpell(spell);
@@ -3242,10 +3339,11 @@ function HomebrewPage({onClose}) {
       if(incoming.length===0){ window.alert('No usable spells were found in that file.'); return; }
       const existing=new Set(spells.map(s=>(s.name||'').toLowerCase()));
       let nextId=Math.max(Date.now(),...spells.map(s=>Number(s.id)||0))+1;
-      const added=[];let skipped=0;
+      const added=[];let skipped=0;let overLimit=0;
       incoming.forEach(sp=>{
         const key=sp.name.toLowerCase();
         if(existing.has(key)){ skipped++; return; }
+        if(added.length>=hbRoom){ overLimit++; return; }
         existing.add(key);
         added.push({...sp,id:nextId++});
       });
@@ -3254,7 +3352,9 @@ function HomebrewPage({onClose}) {
       }
       const msg=[`Imported ${added.length} spell${added.length===1?'':'s'}.`];
       if(skipped) msg.push(`Skipped ${skipped} you already have (same name).`);
+      if(overLimit) msg.push(`${overLimit} more didn't fit: Free includes ${FREE_LIMITS.homebrew} homebrew spells.`);
       window.alert(msg.join(' '));
+      if(overLimit) openPaywall('homebrew');
     };
     reader.readAsText(file);
   };
@@ -3299,7 +3399,7 @@ function HomebrewPage({onClose}) {
     ),
     // Action row — only when spells exist
     spells.length>0&&React.createElement('div',{className:'homebrew-action-row'},
-      React.createElement('button',{className:'add-char-btn',onClick:openNew},'+ New Custom Spell')
+      React.createElement('button',{className:'add-char-btn',onClick:openNew},'+ New Custom Spell',atHbLimit&&React.createElement(ProBadge))
     ),
     // Body
     React.createElement('div',{className:'homebrew-body'},
@@ -3368,17 +3468,22 @@ function App() {
   const [tab,setTab]=useState('spells');
   const [selectedCharId,setSelectedCharId]=useState(null);
   const [showHomebrew,setShowHomebrew]=useState(false);
+  const [devMode]=useState(loadDevMode);
+  const [isPro,setIsPro]=useState(()=>{ const v=loadDevMode()?loadDevPro():null; return v===null?DEFAULT_PRO:v; });
+  const [paywallReason,setPaywallReason]=useState(null);
+  const pro=useMemo(()=>({isPro,devMode,openPaywall:r=>setPaywallReason(r||''),setDevPro:v=>{setIsPro(v);saveDevPro(v);}}),[isPro,devMode]);
   useEffect(()=>{ document.body.classList.toggle('light',!dark); document.documentElement.style.colorScheme=dark?'dark':'light'; },[dark]);
-  const filtered=useFiltered(search,filters);
+  const filtered=useFiltered(search,filters,isPro);
   const shared={dark,themeMode,setThemeMode,search,setSearch,filters,setFilters,filtered,showTutorial,setShowTutorial,showPrint,setShowPrint,tab,setTab,selectedCharId,setSelectedCharId,showHomebrew,setShowHomebrew};
-  return React.createElement('div',null,
+  return React.createElement(ProContext.Provider,{value:pro},React.createElement('div',null,
     showSplash&&React.createElement(SplashScreen,{onDismiss:()=>setShowSplash(false)}),
     React.createElement(DesktopApp,shared),
     React.createElement(MobileApp,shared),
     showTutorial&&React.createElement(TutorialOverlay,{onClose:()=>setShowTutorial(false)}),
     showPrint&&React.createElement(PrintCardsModal,{onClose:()=>setShowPrint(false),filtered,allSpells:SPELLS_DATA}),
-    showHomebrew&&React.createElement(HomebrewPage,{onClose:()=>setShowHomebrew(false)})
-  );
+    showHomebrew&&React.createElement(HomebrewPage,{onClose:()=>setShowHomebrew(false)}),
+    paywallReason!==null&&React.createElement(PaywallModal,{reason:paywallReason,onClose:()=>setPaywallReason(null)})
+  ));
 }
 
 // Android hardware back button support via History API
