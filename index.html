@@ -800,10 +800,14 @@ function ClassPicker({open,selected,onToggle,onConfirm,onClose}) {
         React.createElement('span',{className:'picker-title'},'Choose a Class'),
         React.createElement('button',{className:'picker-close',onClick:onClose},'×')
       ),
-      TOV_CLASSES.map(cls=>React.createElement('div',{key:cls,className:'picker-item',onClick:()=>onToggle(cls)},
-        React.createElement('span',{className:'picker-item-name'},cls),
-        selected.includes(cls)&&React.createElement('span',{className:'picker-check'},'✓')
-      )),
+      TOV_CLASSES.map(cls=>{
+        const on=selected.includes(cls);
+        return React.createElement('div',{key:cls,className:'picker-item',role:'checkbox','aria-checked':on,onClick:()=>onToggle(cls),
+          style:on?{background:'var(--accent-bg)',boxShadow:'inset 3px 0 0 var(--accent)'}:undefined},
+          React.createElement('span',{className:'picker-item-name',style:on?{color:'var(--accent)',fontWeight:700}:undefined},cls),
+          on&&React.createElement('span',{className:'picker-check'},'✓')
+        );
+      }),
       React.createElement('button',{className:'picker-confirm',onClick:onConfirm},'Confirm')
     )
   );
@@ -821,194 +825,127 @@ function SubclassOptionPicker({subclass,value,onChange}){
   );
 }
 
-// ── CREATE CHARACTER FORM ──
-function CreateCharacter({onClose,onSave}) {
-  const [name,setName]=useState('');
-  const [race,setRace]=useState('');
-  const [classes,setClasses]=useState([]);
-  const [levels,setLevels]=useState({});
-  const [subclass,setSubclass]=useState('');
-  const [subclassOption,setSubclassOption]=useState('');
+// ── CHARACTER FORM (create + edit) ──
+// Every ToV class picks its subclass at 3rd level (PG1 & PG2), so it becomes required from then on.
+const SUBCLASS_LEVEL=3;
+// Characters store one subclass per class: {Cleric:'Life Domain', Wizard:'Arcanist'}.
+// Older characters only have a single "subclass" string, which maps to its class.
+function charSubclasses(c){
+  if(c&&c.subclasses&&typeof c.subclasses==='object') return c.subclasses;
+  const m={};
+  if(c&&c.subclass){ const p=SUBCLASS_PARENT[c.subclass]; if(p) m[p]=c.subclass; }
+  return m;
+}
+function charSubclassOption(c,cls){
+  if(c&&c.subclassOptions&&typeof c.subclassOptions==='object') return c.subclassOptions[cls]||'';
+  return c&&charSubclasses(c)[cls]===c.subclass?(c.subclassOption||''):'';
+}
+function CharacterForm({character,onClose,onSave}) {
+  const isEdit=!!character;
+  const init=character||{};
+  const [name,setName]=useState(init.name||'');
+  const [race,setRace]=useState(init.race||'');
+  const [classes,setClasses]=useState(init.classes||[]);
+  const [levels,setLevels]=useState(()=>{ const l={}; (init.classes||[]).forEach(c=>{ l[c]=Math.min(20,Math.max(1,parseInt((init.levels||{})[c])||1)); }); return l; });
+  const [subs,setSubs]=useState(()=>({...charSubclasses(init)}));
+  const [opts,setOpts]=useState(()=>{ const o={}; Object.keys(charSubclasses(init)).forEach(c=>{ o[c]=charSubclassOption(init,c); }); return o; });
   const [pickerOpen,setPickerOpen]=useState(false);
-  const [levelsOpen,setLevelsOpen]=useState(false);
+  const [tried,setTried]=useState(false);
 
   const toggleClass=cls=>{
-    setClasses(prev=>{
-      if(prev.includes(cls)){
-        const next=prev.filter(x=>x!==cls);
-        const newLvl={...levels}; delete newLvl[cls];
-        setLevels(newLvl); return next;
-      }
-      return [...prev,cls];
-    });
+    if(classes.includes(cls)){
+      setClasses(classes.filter(x=>x!==cls));
+      const l={...levels}; delete l[cls]; setLevels(l);
+      const sb={...subs}; delete sb[cls]; setSubs(sb);
+    } else {
+      setClasses([...classes,cls]);
+      setLevels({...levels,[cls]:levels[cls]||1});
+    }
   };
-
-  const classLabel=classes.length===0?null:classes.length===1?classes[0]:`${classes[0]} +${classes.length-1} more`;
-  const totalLevel=Object.values(levels).reduce((a,b)=>a+(parseInt(b)||0),0);
+  const lvOf=c=>parseInt(levels[c])||1;
+  const step=(cls,d)=>setLevels(l=>({...l,[cls]:Math.min(20,Math.max(1,(parseInt(l[cls])||1)+d))}));
+  const totalLevel=classes.reduce((a,c)=>a+lvOf(c),0);
+  const needsSub=c=>lvOf(c)>=SUBCLASS_LEVEL&&(SUBCLASSES[c]||[]).length>0;
+  const missing=classes.filter(c=>needsSub(c)&&!subs[c]);
+  const ready=!!name.trim()&&missing.length===0;
+  const classLabel=classes.length?classes.join(', '):null;
 
   const handleSave=()=>{
-    if(!name.trim()) return;
-    const char={
-      id: Date.now(),
-      name: name.trim(),
-      race: race.trim(),
-      classes,
-      levels,
-      subclass,
-      subclassOption: SUBCLASS_OPTIONS[subclass]?subclassOption:'',
-      totalLevel,
-      created: new Date().toISOString()
-    };
-    onSave(char);
+    setTried(true);
+    if(!ready) return;
+    const lv={}, cleanSubs={}, cleanOpts={};
+    classes.forEach(c=>{
+      lv[c]=lvOf(c);
+      if(needsSub(c)&&(SUBCLASSES[c]||[]).includes(subs[c])) cleanSubs[c]=subs[c];
+    });
+    Object.entries(cleanSubs).forEach(([c,sb])=>{ if(SUBCLASS_OPTIONS[sb]&&opts[c]) cleanOpts[c]=opts[c]; });
+    const first=classes.find(c=>cleanSubs[c]);
+    const data={name:name.trim(),race:race.trim(),classes,levels:lv,subclasses:cleanSubs,subclassOptions:cleanOpts,
+      subclass:first?cleanSubs[first]:'',subclassOption:first?(cleanOpts[first]||''):'',totalLevel};
+    onSave(isEdit?{...character,...data}:{id:Date.now(),...data,created:new Date().toISOString()});
     onClose();
+  };
+
+  const stepBtn=disabled=>({width:'38px',height:'38px',borderRadius:'50%',border:'1.5px solid '+(disabled?'var(--border2)':'var(--accent)'),background:'transparent',
+    color:disabled?'var(--text3)':'var(--accent)',fontSize:'22px',fontWeight:600,lineHeight:1,cursor:disabled?'default':'pointer',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0,padding:0,fontFamily:'Inter,sans-serif'});
+  const classCard=cls=>{
+    const lv=lvOf(cls), need=needsSub(cls), bad=tried&&need&&!subs[cls];
+    return React.createElement('div',{key:cls,style:{border:'1px solid '+(bad?'#c04040':'var(--border2)'),borderRadius:'12px',padding:'10px 12px',marginBottom:'10px',background:'var(--bg2)'}},
+      React.createElement('div',{style:{display:'flex',alignItems:'center',gap:'10px'}},
+        React.createElement('div',{style:{flex:1,fontSize:'16px',fontWeight:600,color:'var(--text)'}},cls),
+        React.createElement('button',{type:'button','aria-label':'Lower '+cls+' level',disabled:lv<=1,onClick:()=>step(cls,-1),style:stepBtn(lv<=1)},'−'),
+        React.createElement('div',{style:{minWidth:'50px',textAlign:'center'}},
+          React.createElement('div',{style:{fontSize:'10px',color:'var(--text3)',textTransform:'uppercase',letterSpacing:'0.08em'}},'Level'),
+          React.createElement('div',{'aria-live':'polite',style:{fontSize:'20px',fontWeight:700,color:'var(--text)',lineHeight:1.1}},lv)),
+        React.createElement('button',{type:'button','aria-label':'Raise '+cls+' level',disabled:lv>=20,onClick:()=>step(cls,1),style:stepBtn(lv>=20)},'+')
+      ),
+      need&&React.createElement('div',{style:{marginTop:'10px'}},
+        React.createElement('select',{className:'create-input',value:subs[cls]||'','aria-label':cls+' subclass',
+          onChange:e=>{ const v=e.target.value; setSubs(sb=>({...sb,[cls]:v})); setOpts(o=>({...o,[cls]:''})); },
+          style:{appearance:'auto',cursor:'pointer',borderColor:bad?'#c04040':undefined}},
+          React.createElement('option',{value:''},'Choose '+cls+' subclass (required)'),
+          (SUBCLASSES[cls]||[]).map(sb=>React.createElement('option',{key:sb,value:sb},sb))
+        ),
+        subs[cls]&&React.createElement(SubclassOptionPicker,{subclass:subs[cls],value:opts[cls]||'',onChange:v=>setOpts(o=>({...o,[cls]:v}))})
+      ),
+      !need&&(SUBCLASSES[cls]||[]).length>0&&React.createElement('div',{style:{fontSize:'12px',color:'var(--text3)',marginTop:'6px'}},'Subclass is chosen at level '+SUBCLASS_LEVEL+'.')
+    );
   };
 
   return React.createElement('div',{className:'create-overlay open'},
     React.createElement('div',{className:'create-topbar'},
-      React.createElement('span',{className:'create-title'},'Create Character'),
+      React.createElement('span',{className:'create-title'},isEdit?'Edit Character':'Create Character'),
       React.createElement('button',{className:'create-close',onClick:onClose},'×')
     ),
     React.createElement('div',{className:'create-body'},
       React.createElement('div',{className:'create-field'},
-        React.createElement('input',{className:'create-input',placeholder:'Character Name',value:name,onChange:e=>setName(e.target.value)})
+        React.createElement('input',{className:'create-input',placeholder:'Character Name',value:name,onChange:e=>setName(e.target.value),
+          style:tried&&!name.trim()?{borderColor:'#c04040'}:undefined})
       ),
       React.createElement('div',{className:'create-field'},
         React.createElement('input',{className:'create-input',placeholder:'Race / Lineage',value:race,onChange:e=>setRace(e.target.value)})
       ),
       // Classes
       React.createElement('div',{className:'create-field'},
-        React.createElement('button',{
-          className:`create-select-btn${classes.length===0?' placeholder':''}`,
-          onClick:()=>setPickerOpen(true)
-        },
-          React.createElement('span',null,classLabel||'Classes'),
-          React.createElement('span',{style:{color:'var(--text3)'}}, '›')
-        )
-      ),
-      // Subclass selector — filtered by selected classes
-      classes.length>0&&React.createElement('div',{className:'create-field'},
-        React.createElement('select',{
-          className:'create-input',
-          value:subclass,
-          onChange:e=>setSubclass(e.target.value),
-          style:{appearance:'auto',cursor:'pointer'}
-        },
-          React.createElement('option',{value:''},'Subclass (optional)'),
-          classes.flatMap(cls=>(SUBCLASSES[cls]||[]).map(sub=>
-            React.createElement('option',{key:sub,value:sub},`${sub} (${cls})`)
-          ))
-        )
-      ),
-      classes.length>0&&React.createElement(SubclassOptionPicker,{subclass,value:subclassOption,onChange:setSubclassOption}),
-      // Levels expandable
-      classes.length>0&&React.createElement('div',{className:'create-field'},
-        React.createElement('button',{
-          className:`expand-btn${levelsOpen?' open':''}`,
-          onClick:()=>setLevelsOpen(o=>!o)
-        },
-          React.createElement('span',null,totalLevel>0?`Levels (Total: ${totalLevel})`:'Levels'),
-          React.createElement('span',{className:'arrow'},'▼')
-        ),
-        React.createElement('div',{className:`expand-content${levelsOpen?' open':''}`},
-          React.createElement('div',{className:'level-list'},
-            classes.map(cls=>React.createElement('div',{key:cls,className:'level-row'},
-              React.createElement('span',{className:'level-row-name'},cls),
-              React.createElement('input',{
-                className:'level-input',
-                type:'number',min:'0',max:'20',
-                placeholder:'0',
-                value:levels[cls]||'',
-                onChange:e=>setLevels(l=>({...l,[cls]:e.target.value}))
-              })
-            ))
-          )
-        )
-      ),
-      React.createElement('button',{
-        className:'create-btn',
-        onClick:handleSave,
-        style:{opacity:name.trim()?1:0.5}
-      },'Create Character')
-    ),
-    React.createElement(ClassPicker,{
-      open:pickerOpen,
-      selected:classes,
-      onToggle:toggleClass,
-      onConfirm:()=>setPickerOpen(false),
-      onClose:()=>setPickerOpen(false)
-    })
-  );
-}
-
-// ══════════════════════════════════════════════════════════════
-// EDIT CHARACTER (pre-populated form)
-// ══════════════════════════════════════════════════════════════
-function EditCharacter({character,onClose,onSave}) {
-  const [name,setName]=useState(character.name||'');
-  const [race,setRace]=useState(character.race||'');
-  const [classes,setClasses]=useState(character.classes||[]);
-  const [levels,setLevels]=useState(character.levels||{});
-  const [subclass,setSubclass]=useState(character.subclass||'');
-  const [subclassOption,setSubclassOption]=useState(character.subclassOption||'');
-  const [pickerOpen,setPickerOpen]=useState(false);
-  const [levelsOpen,setLevelsOpen]=useState(false);
-  const toggleClass=cls=>{
-    setClasses(prev=>{
-      if(prev.includes(cls)){const next=prev.filter(x=>x!==cls);const newLvl={...levels};delete newLvl[cls];setLevels(newLvl);return next;}
-      return [...prev,cls];
-    });
-  };
-  const classLabel=classes.length===0?null:classes.length===1?classes[0]:`${classes[0]} +${classes.length-1} more`;
-  const totalLevel=Object.values(levels).reduce((a,b)=>a+(parseInt(b)||0),0);
-  const handleSave=()=>{
-    if(!name.trim())return;
-    onSave({...character,name:name.trim(),race:race.trim(),classes,levels,subclass,subclassOption:SUBCLASS_OPTIONS[subclass]?subclassOption:'',totalLevel});
-    onClose();
-  };
-  return React.createElement('div',{className:'create-overlay open'},
-    React.createElement('div',{className:'create-topbar'},
-      React.createElement('span',{className:'create-title'},'Edit Character'),
-      React.createElement('button',{className:'create-close',onClick:onClose},'×')
-    ),
-    React.createElement('div',{className:'create-body'},
-      React.createElement('div',{className:'create-field'},
-        React.createElement('input',{className:'create-input',placeholder:'Character Name',value:name,onChange:e=>setName(e.target.value)})
-      ),
-      React.createElement('div',{className:'create-field'},
-        React.createElement('input',{className:'create-input',placeholder:'Race / Lineage',value:race,onChange:e=>setRace(e.target.value)})
-      ),
-      React.createElement('div',{className:'create-field'},
-        React.createElement('button',{className:`create-select-btn${classes.length===0?' placeholder':''}`,onClick:()=>setPickerOpen(true)},
+        React.createElement('button',{className:'create-select-btn'+(classes.length===0?' placeholder':''),onClick:()=>setPickerOpen(true)},
           React.createElement('span',null,classLabel||'Classes'),
           React.createElement('span',{style:{color:'var(--text3)'}},'›')
         )
       ),
+      // One card per class: level stepper + subclass (directly below the class button)
       classes.length>0&&React.createElement('div',{className:'create-field'},
-        React.createElement('select',{className:'create-input',value:subclass,onChange:e=>setSubclass(e.target.value),style:{appearance:'auto',cursor:'pointer'}},
-          React.createElement('option',{value:''},'Subclass (optional)'),
-          classes.flatMap(cls=>(SUBCLASSES[cls]||[]).map(sub=>React.createElement('option',{key:sub,value:sub},`${sub} (${cls})`)))
-        )
+        ...classes.map(classCard),
+        React.createElement('div',{style:{fontSize:'13px',color:'var(--text2)',textAlign:'right'}},'Total level: ',React.createElement('b',null,totalLevel))
       ),
-      classes.length>0&&React.createElement(SubclassOptionPicker,{subclass,value:subclassOption,onChange:setSubclassOption}),
-      classes.length>0&&React.createElement('div',{className:'create-field'},
-        React.createElement('button',{className:`expand-btn${levelsOpen?' open':''}`,onClick:()=>setLevelsOpen(o=>!o)},
-          React.createElement('span',null,totalLevel>0?`Levels (Total: ${totalLevel})`:'Levels'),
-          React.createElement('span',{className:'arrow'},'▼')
-        ),
-        React.createElement('div',{className:`expand-content${levelsOpen?' open':''}`},
-          React.createElement('div',{className:'level-list'},
-            classes.map(cls=>React.createElement('div',{key:cls,className:'level-row'},
-              React.createElement('span',{className:'level-row-name'},cls),
-              React.createElement('input',{className:'level-input',type:'number',min:'0',max:'20',placeholder:'0',value:levels[cls]||'',onChange:e=>setLevels(l=>({...l,[cls]:e.target.value}))})
-            ))
-          )
-        )
-      ),
-      React.createElement('button',{className:'create-btn',onClick:handleSave,style:{opacity:name.trim()?1:0.5}},'Save Changes')
+      tried&&!ready&&React.createElement('div',{role:'alert',style:{fontSize:'13px',color:'#c04040',margin:'0 0 10px'}},
+        !name.trim()?'Enter a character name.':'Choose a subclass for '+missing.join(' and ')+' (level '+SUBCLASS_LEVEL+'+).'),
+      React.createElement('button',{className:'create-btn',onClick:handleSave,style:{opacity:ready?1:0.5}},isEdit?'Save Changes':'Create Character')
     ),
     React.createElement(ClassPicker,{open:pickerOpen,selected:classes,onToggle:toggleClass,onConfirm:()=>setPickerOpen(false),onClose:()=>setPickerOpen(false)})
   );
 }
+function CreateCharacter({onClose,onSave}) { return React.createElement(CharacterForm,{onClose,onSave}); }
+function EditCharacter({character,onClose,onSave}) { return React.createElement(CharacterForm,{character,onClose,onSave}); }
 
 // ══════════════════════════════════════════════════════════════
 // SPELL SLOT TABLES (from ToV Player's Guide 1 & 2)
@@ -1121,7 +1058,7 @@ const THIRD_CASTER_SUBCLASS={Fighter:'Spell Blade',Rogue:'Con Arcanist'};
 const THIRD_CASTER_SLOTS=[[],[],[2],[3],[3],[3],[4,2],[4,2],[4,2],[4,3],[4,3],[4,3],[4,3,2],[4,3,2],[4,3,2],[4,3,3],[4,3,3],[4,3,3],[4,3,3,1],[4,3,3,1]]
   .map(r=>[...r,...Array(9-r.length).fill(0)]);
 function activeThirdCasters(character){
-  return Object.keys(THIRD_CASTER_SUBCLASS).filter(c=>(character.classes||[]).includes(c)&&character.subclass===THIRD_CASTER_SUBCLASS[c]&&parseInt((character.levels||{})[c]||0)>=3);
+  return Object.keys(THIRD_CASTER_SUBCLASS).filter(c=>(character.classes||[]).includes(c)&&charSubclasses(character)[c]===THIRD_CASTER_SUBCLASS[c]&&parseInt((character.levels||{})[c]||0)>=3);
 }
 
 const SPELL_SLOT_TABLE = {
@@ -1272,25 +1209,25 @@ function CharacterDetail({character, onBack, onUpdate}) {
   // Auto-apply subclass spells: add to known+prepared if character level qualifies
   const hbVersion=useHomebrewVersion();
   const spellPool=useMemo(getSpellPool,[hbVersion]);
-  const subParent=SUBCLASS_PARENT[character.subclass]||null;
-  const subPrepared=SUBCLASS_SPELLS_PREPARED.includes(subParent);
-  const subclassSpells=useMemo(()=>{
-    if(!character.subclass) return [];
-    const domainSpells=getSubclassSpellTable(character.subclass,character.subclassOption||'');
-    if(!domainSpells) return [];
-    // Subclass spell tables are keyed by levels in the subclass's own class (matters for multiclass)
-    const charLevel=subParent?parseInt((character.levels||{})[subParent]||0):0;
-    const qualified=[];
-    Object.entries(domainSpells).forEach(([minLv,spellNames])=>{
-      if(charLevel>=parseInt(minLv)){
-        spellNames.forEach(n=>{
-          const found=SPELLS_DATA.find(s=>s.name.toLowerCase()===n.toLowerCase());
-          if(found&&found.level<=maxCircle) qualified.push(found.name);
-        });
-      }
+  const subMap=charSubclasses(character);
+  const subKey=JSON.stringify(subMap)+'|'+JSON.stringify(character.subclassOptions||{})+'|'+(character.subclassOption||'');
+  // One entry per class subclass that grants spells; tables are keyed by levels in that class.
+  const subclassGrants=useMemo(()=>Object.entries(subMap).map(([cls,sub])=>{
+    const table=getSubclassSpellTable(sub,charSubclassOption(character,cls));
+    if(!table) return null;
+    const lv=parseInt((character.levels||{})[cls]||0);
+    const names=[];
+    Object.entries(table).forEach(([minLv,spellNames])=>{
+      if(lv>=parseInt(minLv)) spellNames.forEach(n=>{
+        const found=SPELLS_DATA.find(s=>s.name.toLowerCase()===n.toLowerCase());
+        if(found&&found.level<=maxCircle&&!names.includes(found.name)) names.push(found.name);
+      });
     });
-    return qualified;
-  },[character.subclass,character.subclassOption,character.levels,maxCircle]);
+    return {cls,sub,prepared:SUBCLASS_SPELLS_PREPARED.includes(cls),spells:names};
+  }).filter(Boolean),[subKey,character.levels,maxCircle]);
+  const subclassSpells=useMemo(()=>[...new Set(subclassGrants.flatMap(g=>g.spells))],[subclassGrants]);
+  const grantOf=n=>subclassGrants.find(g=>g.spells.includes(n))||null;
+  const isSubPreparedSpell=n=>subclassGrants.some(g=>g.prepared&&g.spells.includes(n));
 
   // Merge subclass spells into knownSpells/preparedSpells on mount/change
   useEffect(()=>{
@@ -1299,7 +1236,7 @@ function CharacterDetail({character, onBack, onUpdate}) {
     let nk=[...knownSpells], np=[...preparedSpells];
     subclassSpells.forEach(name=>{
       if(!nk.includes(name)){nk.push(name);changed=true;}
-      if(subPrepared&&!np.includes(name)){np.push(name);changed=true;}
+      if(isSubPreparedSpell(name)&&!np.includes(name)){np.push(name);changed=true;}
     });
     if(changed){setKnownSpells(nk);setPreparedSpells(np);saveRef.current({knownSpells:nk,preparedSpells:np});}
   },[subclassSpells.join(',')]);
@@ -1308,13 +1245,13 @@ function CharacterDetail({character, onBack, onUpdate}) {
     if(!character.classes.length)return[];
     const thirdArcane=activeThirdCasters(character).length>0;
     return spellPool.filter(s=>((s.classes||[]).some(c=>character.classes.includes(c))||(thirdArcane&&(s.traditions||[]).includes('Arcane')))&&(maxCircle===0?s.level===0:s.level<=maxCircle)).sort((a,b)=>a.level-b.level||a.name.localeCompare(b.name));
-  },[character.classes,character.subclass,character.levels,maxCircle,spellPool]);
+  },[character.classes,subKey,character.levels,maxCircle,spellPool]);
   const allDmgTypes=useMemo(()=>{const s=new Set();classSpells.forEach(x=>(x.damageTypes||[]).forEach(d=>s.add(d)));return[...s].sort();},[classSpells]);
   const allTags=useMemo(()=>{const s=new Set();classSpells.forEach(x=>(x.tags||[]).forEach(t=>s.add(t)));return[...s].sort();},[classSpells]);
 
   const toggleKnown=(n)=>{
     const wasKnown=knownSpells.includes(n);
-    if(wasKnown&&subclassSpells.includes(n)){ window.alert(n+' comes from your subclass ('+character.subclass+'), so it stays on your list.'); return; }
+    if(wasKnown&&subclassSpells.includes(n)){ window.alert(n+' comes from your subclass ('+grantOf(n).sub+'), so it stays on your list.'); return; }
     const nk=wasKnown?knownSpells.filter(x=>x!==n):[...knownSpells,n];
     const np=wasKnown?preparedSpells.filter(x=>x!==n):preparedSpells;
     const nr=wasKnown?roteSpells.filter(x=>x!==n):roteSpells;
@@ -1325,7 +1262,7 @@ function CharacterDetail({character, onBack, onUpdate}) {
   };
   const togglePrepared=(n)=>{
     if(!knownSpells.includes(n))return;
-    if(preparedSpells.includes(n)&&subPrepared&&subclassSpells.includes(n)){ window.alert(n+' is always prepared from your subclass ('+character.subclass+').'); return; }
+    if(preparedSpells.includes(n)&&isSubPreparedSpell(n)){ window.alert(n+' is always prepared from your subclass ('+grantOf(n).sub+').'); return; }
     if(preparedSpells.includes(n)&&n===activeMastered){ window.alert('Your mastered spell is always prepared. Tap "Mastered" first if you want to change it.'); return; }
     if(preparedSpells.includes(n)&&isRote(n)){ window.alert('Rote spells are always prepared. Tap "Rote" first if you want to change it.'); return; }
     const np=preparedSpells.includes(n)?preparedSpells.filter(x=>x!==n):[...preparedSpells,n];
@@ -1396,7 +1333,7 @@ function CharacterDetail({character, onBack, onUpdate}) {
   // spellbook; always prepared, not counted, cast at lowest circle without a slot PB times per long rest.
   const totalLevel=Object.values(character.levels||{}).reduce((a,b)=>a+(parseInt(b)||0),0);
   const profBonus=2+Math.floor(Math.max(0,totalLevel-1)/4);
-  const hasMastered=character.classes.includes('Wizard')&&character.subclass==='Arcanist'&&wizardLevel>=15;
+  const hasMastered=character.classes.includes('Wizard')&&subMap.Wizard==='Arcanist'&&wizardLevel>=15;
   const canMaster=s=>hasMastered&&!!s&&s.level>=1&&s.level<=3&&!s.isRitual;
   const activeMastered=hasMastered&&knownSpells.includes(masteredSpell)?masteredSpell:'';
   const toggleMastered=name=>{
@@ -1407,7 +1344,7 @@ function CharacterDetail({character, onBack, onUpdate}) {
   };
   // ── Warlock Pact Magic (PG1): cast pact spells without a slot; 2 uses, 3 at 13th, 4 at 17th; short/long rest.
   const warlockLevel=parseInt((character.levels||{})['Warlock']||0);
-  const pactMax=character.classes.includes('Warlock')&&subParent==='Warlock'&&warlockLevel>=3?(warlockLevel>=17?4:warlockLevel>=13?3:2):0;
+  const pactMax=character.classes.includes('Warlock')&&!!subMap.Warlock&&warlockLevel>=3?(warlockLevel>=17?4:warlockLevel>=13?3:2):0;
   const hasShortRestFeature=pactMax>0||(hasSpellMastery&&activeRote.length>0);
   const spellFeatureControls=s=>{
     const out=[...(roteControls(s)||[])];
@@ -1441,14 +1378,14 @@ function CharacterDetail({character, onBack, onUpdate}) {
   // Auto-count prepared spells: exclude cantrips, Cleric always-prepared domain spells, and wizard rote spells
   const autoPreparedCount=preparedObjs.filter(s=>
       s.level>0&&
-      !(subPrepared&&subclassSpells.includes(s.name))&&
+      !isSubPreparedSpell(s.name)&&
       !isRote(s.name)&&
       s.name!==activeMastered
     ).length;
-  const subNote=s=>subclassSpells.includes(s.name)&&React.createElement('div',{style:{fontSize:'10px',color:'var(--text2)',fontStyle:'italic',marginTop:'2px',lineHeight:'1.4',whiteSpace:'normal'}},
-    subPrepared
-      ?'Always prepared from '+subParent+' ('+character.subclass+') and doesn\'t count against the number of spells you can prepare'
-      :'Always known from '+subParent+' ('+character.subclass+') and doesn\'t count against the number of spells you know');
+  const subNote=s=>{ const g=grantOf(s.name); return !!g&&React.createElement('div',{style:{fontSize:'10px',color:'var(--text2)',fontStyle:'italic',marginTop:'2px',lineHeight:'1.4',whiteSpace:'normal'}},
+    g.prepared
+      ?'Always prepared from '+g.cls+' ('+g.sub+') and doesn\'t count against the number of spells you can prepare'
+      :'Always known from '+g.cls+' ('+g.sub+') and doesn\'t count against the number of spells you know'); };
 
   // Inline slot circles — same line as circle header
   function SlotCircles({circle}){
@@ -3519,6 +3456,7 @@ function HomebrewPage({onClose}) {
   const [editingSpell,setEditingSpell]=useState(null);
   const [selectedSpell,setSelectedSpell]=useState(null);
   const [hbInList,setHbInList]=useState(loadHbInList);
+  const [addTarget,setAddTarget]=useState(null);
   useEffect(()=>{ return pushBack(onClose); },[]);
   useEffect(()=>{ if(selectedSpell){ return pushBack(()=>setSelectedSpell(null)); } },[selectedSpell]);
 
@@ -3646,6 +3584,7 @@ function HomebrewPage({onClose}) {
           )
         : React.createElement('div',{style:{padding:'16px'}},
             spells.map(s=>React.createElement('div',{key:s.id,className:'hb-spell-row',onClick:()=>openDetail(s)},
+              React.createElement('button',{className:'add-spell-btn','aria-label':'Add '+(s.name||'spell')+' to a character',style:{marginRight:'10px'},onClick:e=>{e.stopPropagation();setAddTarget({...s,isHomebrew:true});}},'+'),
               React.createElement('div',{className:'hb-spell-info'},
                 React.createElement('div',{className:'hb-spell-name'},s.name||'Unnamed Spell'),
                 React.createElement('div',{className:'hb-spell-meta'},
@@ -3663,13 +3602,16 @@ function HomebrewPage({onClose}) {
       React.createElement('div',{style:{display:'flex',flexDirection:'column',height:'100%'}},
         React.createElement('div',{className:'m-detail-topbar'},
           React.createElement('button',{className:'m-back-btn',onClick:closeDetail},'← Back'),
-          React.createElement('span',{className:'m-topbar-title',style:{flex:1}},selectedSpell.name)
+          React.createElement('span',{className:'m-topbar-title',style:{flex:1}},selectedSpell.name),
+          React.createElement('button',{className:'add-spell-btn','aria-label':'Add '+selectedSpell.name+' to a character',onClick:()=>setAddTarget({...selectedSpell,isHomebrew:true})},'+')
         ),
         React.createElement('div',{className:'m-detail-body',style:{flex:1,overflowY:'auto',WebkitOverflowScrolling:'touch'}},
           React.createElement(DetailContent,{spell:selectedSpell})
         )
       )
     ),
+    addTarget&&React.createElement('div',{style:{position:'relative',zIndex:300}},
+      React.createElement(AddSpellPopup,{spell:addTarget,onClose:()=>setAddTarget(null),isMobile:window.innerWidth<700})),
     // Form overlay
     (showForm||editingSpell)&&React.createElement(HomebrewSpellForm,{
       initial:editingSpell||null,
