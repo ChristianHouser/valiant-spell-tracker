@@ -318,6 +318,33 @@ body:not(.light) .spell-higher-label { color: #6a9fd4; }
   .picker-overlay { align-items: center; justify-content: center; }
   .picker-sheet { width: 40% !important; max-width: 420px; border-radius: 16px; max-height: 70vh; }
 }
+.tutorial {
+  width: min(440px, calc(100% - 28px));
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  margin: auto; padding: 0; overflow: hidden;
+  border: 1px solid var(--border2); border-radius: 20px;
+  background: var(--bg2); color: var(--text); box-shadow: 0 16px 48px rgba(0,0,0,0.4);
+}
+.tutorial[open] { display: flex; flex-direction: column; }
+.tutorial::backdrop { background: rgba(0,0,0,0.72); }
+.tutorial-top, .tutorial-actions { display: flex; align-items: center; flex-shrink: 0; }
+.tutorial-top { justify-content: space-between; padding: 4px 6px 0 20px; color: var(--text3); font-size: 13px; font-weight: 600; }
+.tutorial button { min-height: 44px; border: 0; color: inherit; background: transparent; font: inherit; cursor: pointer; }
+.tutorial-top button { width: 44px; font-size: 24px; border-radius: 12px; }
+.tutorial button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.tutorial-body { display: flex; min-height: 0; height: 442px; }
+.tutorial-content { width: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 0 22px; }
+.tutorial-icon { display: flex; justify-content: center; color: var(--accent); }
+.tutorial h2 { font: 700 20px/1.3 'Cinzel',serif; text-align: center; margin: 10px 0 6px; }
+.tutorial-tip { padding: 12px 0; }
+.tutorial-tip + .tutorial-tip { border-top: 1px solid var(--border2); }
+.tutorial-tip h3 { display: flex; align-items: center; gap: 7px; font-size: 15px; margin-bottom: 4px; }
+.tutorial-tip h3 svg { color: var(--accent); }
+.tutorial-tip p { font-size: 14px; line-height: 1.5; color: var(--text2); }
+.tutorial-actions { gap: 10px; padding: 12px 20px 18px; }
+.tutorial-actions button { flex: 1; background: var(--bg3); border: 1px solid var(--border2); border-radius: 10px; font-size: 15px; font-weight: 600; }
+.tutorial-actions button:last-child { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+
 </style>
 </head>
 <body>

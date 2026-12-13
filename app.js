@@ -1306,9 +1306,7 @@ function CharacterDetail({character, onBack, onUpdate}) {
           hasShortRestFeature&&React.createElement('button',{onClick:shortRest,title:'Short rest: restores Pact Magic and Spell Mastery free casts',style:{background:'transparent',border:'1px solid rgba(255,255,255,0.35)',borderRadius:'8px',color:'rgba(255,255,255,0.85)',fontSize:'13px',padding:'5px 12px',cursor:'pointer',fontFamily:'Inter,sans-serif',marginRight:'8px'}},'Short rest'),
           React.createElement('button',{onClick:resetSlots,title:'Long rest: restores all slots and features',style:{background:'transparent',border:'1px solid rgba(255,255,255,0.35)',borderRadius:'8px',color:'rgba(255,255,255,0.85)',fontSize:'13px',padding:'5px 18px',cursor:'pointer',fontFamily:'Inter,sans-serif'}},'Use Long Rest'),
           React.createElement('button',{onClick:()=>{setCdFilterOpen(o=>!o);setCdDmgOpen(false);setCdTagOpen(false);},title:cdActiveCount>0?`Filters (${cdActiveCount})`:'Filters',style:{position:'absolute',right:'16px',background:'transparent',border:'1px solid '+(cdFilterOpen||cdActiveCount>0?'var(--accent)':'rgba(255,255,255,0.35)'),borderRadius:'8px',padding:'5px 8px',cursor:'pointer',display:'flex',alignItems:'center',color:cdFilterOpen||cdActiveCount>0?'var(--accent)':'rgba(255,255,255,0.7)'}},
-            React.createElement('svg',{width:18,height:18,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round'},
-              React.createElement('polygon',{points:'22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3'})
-            )
+            appIcon('filter',18)
           )
         ),
         React.createElement('div',{style:{display:'flex',gap:'8px',marginBottom:'8px'}},
@@ -1631,21 +1629,36 @@ function SettingsPage({themeMode,setThemeMode,onShowAbout,onShowTutorial}) {
 // ══════════════════════════════════════════════════════════════
 // MOBILE APP
 // ══════════════════════════════════════════════════════════════
-// Bottom tab bar (mobile). All icons are same-size SVGs so they line up on every device.
-function MobileTabBar({tab,onNavigate,style}) {
+function createAppIcons(){
   const line=(...children)=>React.createElement('svg',{viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':'true'},...children);
   const p=d=>React.createElement('path',{d});
-  const icons={
+  return {
     spells:React.createElement('svg',{viewBox:'0 0 24 24','aria-hidden':'true'},
       React.createElement('path',{fill:'currentColor',d:'M12 1.5c.5 5.2 2.3 9 10.5 10.5-8.2 1.5-10 5.3-10.5 10.5-.5-5.2-2.3-9-10.5-10.5C9.7 10.5 11.5 6.7 12 1.5z'})),
     characters:line(p('M14.5 17.5 3 6V3h3l11.5 11.5'),p('m13 19 6-6'),p('m16 16 4 4'),p('m19 21 2-2'),p('M14.5 6.5 18 3h3v3l-3.5 3.5'),p('m5 14 4 4'),p('m7 17-3 3'),p('m3 19 2 2')),
     settings:line(React.createElement('circle',{cx:12,cy:12,r:3}),
-      p('M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'))
+      p('M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z')),
+    filter:line(React.createElement('polygon',{points:'22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3'})),
+    print:line(React.createElement('polyline',{points:'6 9 6 2 18 2 18 9'}),
+      p('M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2'),
+      React.createElement('rect',{x:6,y:14,width:12,height:8})),
+    homebrew:line(p('M4 19.5A2.5 2.5 0 0 1 6.5 17H20'),p('M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z'),p('M12 7v6M9 10h6')),
+    export:line(p('M16 16l-4-4-4 4M12 12v9'),p('M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3')),
+    import:line(p('M8 17l4 4 4-4M12 11v10'),p('M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3')),
+    add:line(React.createElement('circle',{cx:12,cy:12,r:10}),p('M7 12h10M12 7v10')),
+    slots:line(...[4,12,20].map(cx=>React.createElement('circle',{cx,cy:12,r:3,fill:cx===4?'currentColor':'none'})))
   };
+}
+const APP_ICONS=createAppIcons();
+function appIcon(name,size,strokeWidth=1.8){
+  return React.cloneElement(APP_ICONS[name],{width:size,height:size,strokeWidth});
+}
+
+function MobileTabBar({tab,onNavigate,style}) {
   const tabs=[['spells','Spells'],['characters','Characters'],['settings','Settings']];
   return React.createElement('nav',{className:'tab-bar',style},
     ...tabs.map(([id,label])=>React.createElement('button',{key:id,className:'tab-btn'+(tab===id?' active':''),'aria-current':tab===id?'page':undefined,onClick:()=>onNavigate(id)},
-      React.createElement('span',{className:'tab-icon'},icons[id]),
+      React.createElement('span',{className:'tab-icon'},APP_ICONS[id]),
       React.createElement('span',{className:'tab-label'},label)
     ))
   );
@@ -1676,29 +1689,18 @@ function MobileApp({dark,themeMode,setThemeMode,search,setSearch,filters,setFilt
       React.createElement('div',{className:'logo'},'Valiant Spell Tracker',React.createElement('small',null,'')),
       tab==='spells'&&React.createElement('span',{style:{fontSize:'12px',color:'var(--text3)'}},`${filtered.length} / ${spellPool.length}`),
       tab==='spells'&&React.createElement('div',{className:'filter-badge-wrap'},
-        React.createElement('button',{className:'icon-btn',onClick:()=>setFilterOpen(o=>!o)},
-          React.createElement('svg',{width:18,height:18,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},
-            React.createElement('polygon',{points:'22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3'})
-          )
+        React.createElement('button',{className:'icon-btn','aria-label':'Filters',onClick:()=>setFilterOpen(o=>!o)},
+          appIcon('filter',18,2)
         ),
         activeCount>0&&React.createElement('div',{className:'filter-badge'},activeCount)
       ),
       tab==='spells'&&React.createElement('button',{className:'icon-btn',title:'Print Spell Cards',onClick:()=>setShowPrint(true),style:{marginLeft:'2px'}},
-        React.createElement('svg',{width:18,height:18,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},
-          React.createElement('polyline',{points:'6 9 6 2 18 2 18 9'}),
-          React.createElement('path',{d:'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2'}),
-          React.createElement('rect',{x:'6',y:'14',width:'12',height:'8'})
-        )
+        appIcon('print',18,2)
       )
     ),
     tab==='spells'&&React.createElement('div',{className:'m-searchbar'},
       React.createElement('button',{className:'homebrew-icon-btn','aria-label':'Homebrew Spells',onClick:()=>setShowHomebrew(true)},
-        React.createElement('svg',{width:22,height:22,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},
-          React.createElement('path',{d:'M4 19.5A2.5 2.5 0 0 1 6.5 17H20'}),
-          React.createElement('path',{d:'M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z'}),
-          React.createElement('line',{x1:'12',y1:'7',x2:'12',y2:'13'}),
-          React.createElement('line',{x1:'9',y1:'10',x2:'15',y2:'10'})
-        )
+        appIcon('homebrew',22,2)
       ),
       React.createElement('div',{className:'search-wrap'},
         React.createElement('span',{className:'search-icon'},'⌕'),
@@ -1851,35 +1853,21 @@ function DesktopApp({dark,themeMode,setThemeMode,search,setSearch,filters,setFil
       React.createElement('div',{className:'logo'},'Valiant Spell Tracker',React.createElement('small',null,'')),
       React.createElement('div',{className:'d-tabs'},
         React.createElement('button',{className:`d-tab-btn${tab==='spells'?' active':''}`,onClick:()=>navigateToTab('spells')},'✦ Spells'),
-        React.createElement('button',{className:`d-tab-btn${tab==='characters'?' active':''}`,onClick:()=>navigateToTab('characters')},'⚔ Characters')
+        React.createElement('button',{className:`d-tab-btn${tab==='characters'?' active':''}`,onClick:()=>navigateToTab('characters')},appIcon('characters',18),'Characters')
       ),
       tab==='spells'&&React.createElement('span',{style:{fontSize:'13px',color:'var(--text3)',marginLeft:'auto'}},`${filtered.length} / ${spellPool.length} spells`),
       React.createElement('div',{style:{display:'flex',alignItems:'center',gap:'4px',marginLeft:'8px'}},
         tab==='spells'&&hideSidebar&&React.createElement('button',{className:'icon-btn',title:activeCount>0?`Filters (${activeCount})`:'Filters',onClick:()=>setFilterDropdownOpen(o=>!o),style:{color:filterDropdownOpen||activeCount>0?'var(--accent)':'var(--text2)'}},
-          React.createElement('svg',{width:20,height:20,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round'},
-            React.createElement('polygon',{points:'22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3'})
-          )
+          appIcon('filter',20)
         ),
         tab==='spells'&&React.createElement('button',{className:'icon-btn',title:'Homebrew Spells',onClick:()=>setShowHomebrew(true),style:{color:'var(--text2)'}},
-          React.createElement('svg',{width:20,height:20,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round'},
-            React.createElement('path',{d:'M4 19.5A2.5 2.5 0 0 1 6.5 17H20'}),
-            React.createElement('path',{d:'M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z'}),
-            React.createElement('line',{x1:'12',y1:'7',x2:'12',y2:'13'}),
-            React.createElement('line',{x1:'9',y1:'10',x2:'15',y2:'10'})
-          )
+          appIcon('homebrew',20)
         ),
         tab==='spells'&&React.createElement('button',{className:'icon-btn',title:'Print Spell Cards',onClick:()=>setShowPrint(true),style:{color:'var(--text2)'}},
-          React.createElement('svg',{width:20,height:20,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round'},
-            React.createElement('polyline',{points:'6 9 6 2 18 2 18 9'}),
-            React.createElement('path',{d:'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2'}),
-            React.createElement('rect',{x:'6',y:'14',width:'12',height:'8'})
-          )
+          appIcon('print',20)
         ),
         React.createElement('button',{className:'icon-btn',onClick:toggleSettings,title:'Settings',style:{color:'var(--text2)'}},
-          React.createElement('svg',{width:20,height:20,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round'},
-            React.createElement('circle',{cx:12,cy:12,r:3}),
-            React.createElement('path',{d:'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'})
-          )
+          appIcon('settings',20)
         )
       )
     ),
@@ -2707,56 +2695,113 @@ function PrintCardsModal({ onClose }) {
 // TUTORIAL
 // ══════════════════════════════════════════════════════════════
 const TUTORIAL_STEPS = [
-  {icon:'✦', title:'Browse Spells', desc:'Use the Spells tab to search the full ToV spell list. On mobile, open filters from the top-right button; on desktop, use the sidebar or filter drawer.'},
-  {icon:'📖', title:'Spell Details', desc:'Tap or click any spell row to open the full spell detail view with casting time, range, components, duration, flavor text, and full rules text.'},
-  {icon:'+', title:'Add to Character', desc:'Use the + button from the spell list or detail view to add a spell to one of your characters\' Known Spells without leaving the page.'},
-  {icon:'⚔', title:'Characters', desc:'Create characters with class, race, levels, and subclass, then open them to track spell slots, known spells, prepared spells, rote spells, spell attack, and spell save DC.'},
-  {icon:'📚', title:'Homebrew Spells', desc:'Use the book icon from the Spells page to open Homebrew Spells. Create custom spells, edit them later, and open them in the same detail layout as standard spells. Turn on Show in spell list to mix them into the Spells tab, filters, and class lists. The cloud buttons in the top corner export your homebrew spells to a file and import them from one, which is handy for sharing with your table or moving to a new device.'},
-  {icon:'🖨', title:'Print Spell Cards', desc:'Use the printer button on the Spells page. Pick your spells (or, with Pro, a character’s Known or Prepared spells), choose a card and paper size, then a layout. Preview the cards and create a PDF you can print, save, or share.'},
-  {icon:'⚙', title:'Settings', desc:'Open Settings to choose Appearance (System follows your device, or pick Light or Dark), replay this tutorial, and read About. Your characters, homebrew spells, and print settings are saved on this device.'},
+  {
+    icon:'spells', title:'Find a spell',
+    tips:[
+      ['Spells', 'Search by name or a phrase from the description, or browse the list by circle.'],
+      ['Filters', 'Open the funnel or use the sidebar. Try combining Class and Circle, then choose Clear all to reset the filters.', 'filter'],
+      ['Spell details', 'Open a spell to see its casting time, range, components, duration and full description. Look for R on ritual spells.']
+    ]
+  },
+  {
+    icon:'characters', title:'Characters',
+    tips:[
+      ['+ New Character', 'Enter a name and race or lineage. Open Classes to choose one or more classes.'],
+      ['Levels and subclasses', 'Set each class level and pick a subclass when prompted. Choose Create Character to save.'],
+      ['Level up', 'Open the character and use the pencil to edit their details. You can also enter Spell attack and Spell save DC directly on the character page.']
+    ]
+  },
+  {
+    icon:'add', title:'Learn and prepare spells',
+    tips:[
+      ['Add to Character', 'Use + beside a spell or in its details, then choose a character. The spell appears under Known.'],
+      ['Class', 'On a character, browse spells available to their classes. Choose Know to add one to Known.'],
+      ['Known and Prepared', 'Choose Prepare under Known. On the Prepared tab, use the red X to unprepare a spell while keeping it in Known.']
+    ]
+  },
+  {
+    icon:'slots', title:'Spell slots and rests',
+    tips:[
+      ['Spend a slot', 'In Known or Prepared, tap the row of circles beside a spell level to enlarge it. Tap again to spend one slot.'],
+      ['Slots Left', 'Filled circles indicate spent slots. Check the table at the top for the number remaining at each circle.'],
+      ['Use Long Rest', 'Choose this to restore slots and class features. When available, Short rest refreshes Pact Magic or Spell Mastery uses.']
+    ]
+  },
+  {
+    icon:'homebrew', title:'Homebrew spells',
+    tips:[
+      ['Open Homebrew', 'On Spells, choose the book with a plus beside search on a phone or in the top toolbar on desktop.'],
+      ['+ New Custom Spell', 'Name the spell, set its circle and classes, and enter its casting details and description. Choose Save Spell to review it.'],
+      ['Edit or delete', 'Back in Homebrew, choose the pencil to edit. Deleting a spell with X also removes it from characters who know it.']
+    ]
+  },
+  {
+    icon:'filter', title:'Homebrew in your list',
+    tips:[
+      ['Show in spell list', 'Turn this on in Homebrew Spells to include custom spells in the main Spells tab and matching class lists.'],
+      ['Book filter', 'On Spells, choose Homebrew under Book to see only your custom spells. Clear the filter to see the full list again.'],
+      ['Add directly', 'Use + in Homebrew to give a character a spell even when the switch is off. Hiding homebrew keeps spells the character already knows.']
+    ]
+  },
+  {
+    icon:'homebrew', title:'Share homebrew',
+    tips:[
+      ['Export', 'In Homebrew Spells, choose the cloud with the up arrow. Save or share the JSON file containing all your custom spells.', 'export'],
+      ['Import', 'Choose the cloud with the down arrow and select a spell file. The app skips names already in your homebrew collection.', 'import'],
+      ['Moving devices', 'Send the file to your new device and import it there. The file contains spells only. Your characters stay on the original device.']
+    ]
+  },
+  {
+    icon:'print', title:'Print spell cards',
+    tips:[
+      ['Choose spells', 'Open the printer on Spells. Select individual spells or, with Pro, start from a character’s Known or Prepared list.'],
+      ['Card and paper', 'Choose sizes, then preview the layout. Full Text continues long spells on numbered cards. Compact prints just the first paragraph.'],
+      ['Create PDF', 'For class artwork, turn on Double-sided and pick a card back. Create the PDF, then use Share / Print on mobile or open the download on desktop.']
+    ]
+  },
+  {
+    icon:'settings', title:'Settings',
+    tips:[
+      ['Appearance', 'Open the gear and choose Light, Dark or System. System follows your device theme.'],
+      ['Saved on this device', 'Your characters, custom spells and print preferences are stored locally. Export homebrew before clearing your app or browser data.'],
+      ['Help', 'Choose Tutorial to revisit these steps, or open About Valiant Spell Tracker for app information and credits.']
+    ]
+  }
 ];
 
 function TutorialOverlay({onClose}) {
-  const [step, setStep] = useState(0);
-  const s = TUTORIAL_STEPS[step];
-  const isLast = step === TUTORIAL_STEPS.length - 1;
-  return React.createElement('div', {
-    style:{position:'fixed',inset:0,zIndex:9500,background:'rgba(0,0,0,0.75)',display:'flex',alignItems:'center',justifyContent:'center',padding:'20px'}
-  },
-    React.createElement('div', {
-      onClick:e=>e.stopPropagation(),
-      style:{background:'var(--bg2)',borderRadius:'20px',padding:'32px 28px 24px',width:'100%',maxWidth:'400px',boxShadow:'0 16px 48px rgba(0,0,0,0.5)',position:'relative',border:'1px solid var(--border2)'}
-    },
-      // Close button
-      React.createElement('button', {
-        onClick:onClose,
-        style:{position:'absolute',top:'14px',right:'14px',background:'transparent',border:'none',color:'var(--text3)',fontSize:'22px',cursor:'pointer',lineHeight:1,padding:'4px'}
-      }, '×'),
-      // Step counter
-      React.createElement('div', {style:{fontSize:'12px',fontWeight:600,color:'var(--text3)',letterSpacing:'0.08em',textTransform:'uppercase',marginBottom:'20px'}},
-        `Step ${step+1} of ${TUTORIAL_STEPS.length}`
-      ),
-      // Icon
-      React.createElement('div', {style:{fontSize:'44px',textAlign:'center',marginBottom:'14px',lineHeight:1}}, s.icon),
-      // Title
-      React.createElement('div', {style:{fontSize:'20px',fontWeight:700,color:'var(--text)',textAlign:'center',marginBottom:'12px',fontFamily:'\'Cinzel\',serif'}}, s.title),
-      // Description
-      React.createElement('div', {style:{fontSize:'14px',color:'var(--text2)',lineHeight:'1.65',textAlign:'center',marginBottom:'28px'}}, s.desc),
-      // Progress dots
-      React.createElement('div', {style:{display:'flex',justifyContent:'center',gap:'6px',marginBottom:'24px'}},
-        TUTORIAL_STEPS.map((_,i)=>React.createElement('div', {key:i, style:{width:'7px',height:'7px',borderRadius:'50%',background:i===step?'var(--accent)':'var(--border2)',transition:'background 0.2s'}}))
-      ),
-      // Buttons
-      React.createElement('div', {style:{display:'flex',gap:'10px'}},
-        step > 0 && React.createElement('button', {
-          onClick:()=>setStep(s=>s-1),
-          style:{flex:1,padding:'11px',background:'var(--bg3)',border:'1px solid var(--border2)',borderRadius:'10px',color:'var(--text)',fontSize:'15px',fontWeight:600,cursor:'pointer',fontFamily:'Inter,sans-serif'}
-        }, '← Prev'),
-        React.createElement('button', {
-          onClick:()=>isLast?onClose():setStep(s=>s+1),
-          style:{flex:2,padding:'11px',background:'var(--accent-bg)',border:'1px solid var(--accent)',borderRadius:'10px',color:'var(--accent)',fontSize:'15px',fontWeight:600,cursor:'pointer',fontFamily:'Inter,sans-serif'}
-        }, isLast ? 'Done' : 'Next →')
+  const [step,setStep]=useState(0);
+  const dialogRef=useRef(null);
+  const current=TUTORIAL_STEPS[step];
+  const isLast=step===TUTORIAL_STEPS.length-1;
+  useEffect(()=>{
+    const dialog=dialogRef.current;
+    dialog.showModal();
+    const removeBack=pushBack(onClose);
+    return ()=>{
+      removeBack();
+      dialog.close();
+    };
+  },[]);
+
+  return React.createElement('dialog',{ref:dialogRef,className:'tutorial','aria-labelledby':'tutorial-title',onCancel:onClose},
+    React.createElement('div',{className:'tutorial-top'},
+      React.createElement('span',null,'Step '+(step+1)+' of '+TUTORIAL_STEPS.length),
+      React.createElement('button',{type:'button','aria-label':'Close tutorial',onClick:onClose},'×')
+    ),
+    React.createElement('div',{className:'tutorial-body','aria-live':'polite','aria-atomic':true},
+      React.createElement('section',{key:current.title,className:'tutorial-content',tabIndex:0,'aria-labelledby':'tutorial-title'},
+        React.createElement('div',{className:'tutorial-icon'},appIcon(current.icon,42)),
+        React.createElement('h2',{id:'tutorial-title'},current.title),
+        current.tips.map(([label,text,icon])=>React.createElement('div',{key:label,className:'tutorial-tip'},
+          React.createElement('h3',null,icon&&appIcon(icon,20),label),
+          React.createElement('p',null,text)
+        ))
       )
+    ),
+    React.createElement('div',{className:'tutorial-actions'},
+      step>0&&React.createElement('button',{key:'previous',type:'button',onClick:()=>setStep(step-1)},'Previous'),
+      React.createElement('button',{key:'next',type:'button',onClick:isLast?onClose:()=>setStep(step+1)},isLast?'Done':'Next')
     )
   );
 }
@@ -2992,22 +3037,9 @@ function HomebrewPage({onClose}) {
   };
 
   // Icons
-  const scrollPlusSvg=React.createElement('svg',{width:48,height:48,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.5,strokeLinecap:'round',strokeLinejoin:'round'},
-    React.createElement('path',{d:'M4 19.5A2.5 2.5 0 0 1 6.5 17H20'}),
-    React.createElement('path',{d:'M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z'}),
-    React.createElement('line',{x1:'12',y1:'7',x2:'12',y2:'13'}),
-    React.createElement('line',{x1:'9',y1:'10',x2:'15',y2:'10'})
-  );
-  const cloudUpSvg=React.createElement('svg',{width:22,height:22,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},
-    React.createElement('polyline',{points:'16 16 12 12 8 16'}),
-    React.createElement('line',{x1:'12',y1:'12',x2:'12',y2:'21'}),
-    React.createElement('path',{d:'M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3'})
-  );
-  const cloudDownSvg=React.createElement('svg',{width:22,height:22,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},
-    React.createElement('polyline',{points:'8 17 12 21 16 17'}),
-    React.createElement('line',{x1:'12',y1:'11',x2:'12',y2:'21'}),
-    React.createElement('path',{d:'M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3'})
-  );
+  const scrollPlusSvg=appIcon('homebrew',48,1.5);
+  const cloudUpSvg=appIcon('export',22,2);
+  const cloudDownSvg=appIcon('import',22,2);
   const editSvg=React.createElement('svg',{width:18,height:18,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round'},
     React.createElement('rect',{x:3,y:3,width:18,height:18,rx:3,ry:3}),
     React.createElement('path',{d:'M14.5 6.5l3 3L10 17H7v-3L14.5 6.5z'}),
