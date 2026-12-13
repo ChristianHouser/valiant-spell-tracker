@@ -1602,40 +1602,68 @@ function ThemePicker({mode,setMode}){
   );
 }
 
-function SettingsPage({themeMode,setThemeMode,onShowAbout,onShowTutorial}) {
-  const row=(label,desc,control)=>React.createElement('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'14px 16px',borderBottom:'1px solid var(--border)'}},
-    React.createElement('div',null,
-      React.createElement('div',{style:{fontSize:'15px',fontWeight:600,color:'var(--text)'}},label),
-      desc&&React.createElement('div',{style:{fontSize:'12px',color:'var(--text3)',marginTop:'2px'}},desc)
-    ),
-    control
+const SUPPORT_EMAIL='spelltracker@housergames.com';
+const APP_SHARE_URL='https://christianhouser.github.io/valiant-spell-tracker/';
+
+function SettingsAction({icon,label,description,href,onClick,disabled}) {
+  return React.createElement(href?'a':'button',{
+    className:'settings-action',...(href?{href}:{type:'button',onClick,disabled})
+  },
+    appIcon(icon,21),
+    React.createElement('span',null,label,description&&React.createElement('small',null,description)),
+    !disabled&&React.createElement('span',{className:'settings-chevron','aria-hidden':true},'›')
   );
-  const section=(title)=>React.createElement('div',{style:{padding:'18px 16px 6px',fontSize:'11px',fontWeight:700,color:'var(--text3)',letterSpacing:'0.1em',textTransform:'uppercase'}},title);
-  return React.createElement('div',{style:{marginTop:'56px',height:'calc(100dvh - 56px - var(--tab-total))',overflowY:'auto',background:'var(--bg)'}},
+}
+
+function SettingsPage({themeMode,setThemeMode,onShowAbout,onShowTutorial,desktop=false}) {
+  const [shareStatus,setShareStatus]=useState('');
+  async function shareApp(){
+    setShareStatus('');
+    if(navigator.share){
+      try{
+        await navigator.share({title:'Valiant Spell Tracker',url:APP_SHARE_URL});
+        return;
+      }catch(error){
+        if(error.name==='AbortError') return;
+      }
+    }
+    try{
+      await navigator.clipboard.writeText(APP_SHARE_URL);
+      setShareStatus('copied');
+    }catch{
+      setShareStatus('manual');
+    }
+  }
+  const section=title=>React.createElement('h2',{className:'settings-heading'},title);
+  return React.createElement('div',{
+    className:desktop?'settings-panel settings-desktop':'settings-panel settings-mobile',
+    onClick:desktop?event=>event.stopPropagation():undefined
+  },
     section('Display'),
-    row('Appearance',themeMode==='system'?'Matches your phone':'Always '+themeMode,React.createElement(ThemePicker,{mode:themeMode,setMode:setThemeMode})),
+    React.createElement('div',{className:'settings-appearance'},
+      React.createElement('span',null,'Appearance',React.createElement('small',null,themeMode==='system'?'Matches your device':'Always '+themeMode)),
+      React.createElement(ThemePicker,{mode:themeMode,setMode:setThemeMode})
+    ),
     React.createElement(DevProToggle),
     section('Help'),
-    React.createElement('button',{
-      onClick:onShowTutorial,
-      style:{width:'100%',display:'flex',alignItems:'center',justifyContent:'space-between',padding:'14px 16px',background:'transparent',border:'none',borderBottom:'1px solid var(--border)',cursor:'pointer',textAlign:'left'}
-    },
-      React.createElement('div',null,
-        React.createElement('div',{style:{fontSize:'15px',fontWeight:600,color:'var(--text)'}},'Tutorial'),
-        React.createElement('div',{style:{fontSize:'12px',color:'var(--text3)',marginTop:'2px'}},'How to use this app')
-      ),
-      React.createElement('span',{style:{color:'var(--text3)',fontSize:'18px'}},'›')
+    React.createElement(SettingsAction,{icon:'tutorial',label:'Tutorial',description:'How to use this app',onClick:onShowTutorial}),
+    React.createElement(SettingsAction,{icon:'contact',label:'Contact Developer',description:SUPPORT_EMAIL,href:'mailto:'+SUPPORT_EMAIL+'?subject=Valiant%20Spell%20Tracker'}),
+    section('Community'),
+    React.createElement(SettingsAction,{
+      icon:'rate',label:'Cast Your Verdict',disabled:true,
+      description:React.createElement('em',null,'From Fireball to Mass Healing Word, every review matters.')
+    }),
+    React.createElement(SettingsAction,{icon:'share',label:'Share with Friends',onClick:shareApp}),
+    React.createElement('div',{role:'status',className:'settings-share-status'},
+      shareStatus==='copied'&&'App link copied to clipboard.',
+      shareStatus==='manual'&&React.createElement('label',null,'Copy this app link:',
+        React.createElement('input',{readOnly:true,value:APP_SHARE_URL,onFocus:event=>event.target.select()})
+      )
     ),
     section('Info'),
-    React.createElement('button',{
-      onClick:onShowAbout,
-      style:{width:'100%',display:'flex',alignItems:'center',justifyContent:'space-between',padding:'14px 16px',background:'transparent',border:'none',borderBottom:'1px solid var(--border)',cursor:'pointer',textAlign:'left'}
-    },
-      React.createElement('div',{style:{fontSize:'15px',fontWeight:600,color:'var(--text)'}},'About Valiant Spell Tracker'),
-      React.createElement('span',{style:{color:'var(--text3)',fontSize:'18px'}},'›')
-    ),
-    React.createElement('div',{style:{padding:'16px',fontSize:'12px',color:'var(--text3)',lineHeight:'1.6',textAlign:'center',marginTop:'8px'}},
-      'Valiant Spell Tracker v1.0',React.createElement('br',null),'Unofficial — not affiliated with Kobold Press or Open Design LLC.'
+    React.createElement(SettingsAction,{icon:'info',label:'About Valiant Spell Tracker',onClick:onShowAbout}),
+    React.createElement('div',{className:'settings-footer'},'Valiant Spell Tracker v1.0',
+      desktop?' · Unofficial':React.createElement(React.Fragment,null,React.createElement('br'),'Unofficial — not affiliated with Kobold Press or Open Design LLC.')
     )
   );
 }
@@ -1654,6 +1682,11 @@ function createAppIcons(){
       p('M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z')),
     show:line(p('M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z'),React.createElement('circle',{cx:12,cy:12,r:3})),
     hide:line(p('M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24'),p('M1 1L23 23')),
+    tutorial:line(p('M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14')),
+    contact:line(React.createElement('rect',{x:2,y:4,width:20,height:16,rx:2}),p('m3 6 9 7 9-7')),
+    rate:line(p('m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3L7 14.2 2 9.3l6.9-1Z')),
+    share:line(React.createElement('circle',{cx:5,cy:12,r:3}),React.createElement('circle',{cx:18,cy:5,r:3}),React.createElement('circle',{cx:18,cy:19,r:3}),p('m7.7 10.6 7.6-4.2m-7.6 7.2 7.6 4.2')),
+    info:line(React.createElement('circle',{cx:12,cy:12,r:10}),p('M12 11v6m0-10v.2')),
     filter:line(React.createElement('polygon',{points:'22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3'})),
     print:line(React.createElement('polyline',{points:'6 9 6 2 18 2 18 9'}),
       p('M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2'),
@@ -1937,40 +1970,11 @@ function DesktopApp({dark,themeMode,setThemeMode,search,setSearch,filters,setFil
       onClick:()=>setShowSettings(false),
       style:{position:'fixed',inset:0,zIndex:8000,background:'rgba(0,0,0,0.5)',display:'flex',alignItems:'flex-start',justifyContent:'flex-end'}
     },
-      React.createElement('div',{
-        onClick:e=>e.stopPropagation(),
-        style:{marginTop:'56px',marginRight:'12px',width:'300px',background:'var(--bg2)',borderRadius:'12px',boxShadow:'0 8px 32px rgba(0,0,0,0.28)',overflow:'hidden'}
-      },
-        React.createElement('div',{style:{padding:'14px 16px 10px',fontSize:'13px',fontWeight:700,color:'var(--text3)',letterSpacing:'0.06em',textTransform:'uppercase',borderBottom:'1px solid var(--border2)'}},'Display'),
-        React.createElement('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'14px 16px'}},
-          React.createElement('div',null,
-            React.createElement('div',{style:{fontSize:'15px',fontWeight:600,color:'var(--text)'}},'Appearance'),
-            React.createElement('div',{style:{fontSize:'12px',color:'var(--text3)',marginTop:'2px'}},themeMode==='system'?'Matches your device':'Always '+themeMode)
-          ),
-          React.createElement(ThemePicker,{mode:themeMode,setMode:setThemeMode})
-        ),
-        React.createElement(DevProToggle),
-        React.createElement('div',{style:{padding:'14px 16px 10px',fontSize:'13px',fontWeight:700,color:'var(--text3)',letterSpacing:'0.06em',textTransform:'uppercase',borderBottom:'1px solid var(--border2)',borderTop:'1px solid var(--border2)'}},'Help'),
-        React.createElement('button',{
-          onClick:()=>{setShowSettings(false);setShowTutorial(true);},
-          style:{width:'100%',display:'flex',alignItems:'center',justifyContent:'space-between',padding:'14px 16px',background:'transparent',border:'none',borderBottom:'1px solid var(--border)',cursor:'pointer'}
-        },
-          React.createElement('div',null,
-            React.createElement('div',{style:{fontSize:'15px',fontWeight:600,color:'var(--text)'}},'Tutorial'),
-            React.createElement('div',{style:{fontSize:'12px',color:'var(--text3)',marginTop:'2px'}},'How to use this app')
-          ),
-          React.createElement('span',{style:{color:'var(--text3)',fontSize:'18px'}},'›')
-        ),
-        React.createElement('div',{style:{padding:'14px 16px 10px',fontSize:'13px',fontWeight:700,color:'var(--text3)',letterSpacing:'0.06em',textTransform:'uppercase',borderBottom:'1px solid var(--border2)',borderTop:'1px solid var(--border2)'}},'Info'),
-        React.createElement('button',{
-          onClick:()=>{setShowSettings(false);setShowAbout(true);},
-          style:{width:'100%',display:'flex',alignItems:'center',justifyContent:'space-between',padding:'14px 16px',background:'transparent',border:'none',cursor:'pointer'}
-        },
-          React.createElement('div',{style:{fontSize:'15px',fontWeight:600,color:'var(--text)'}},'About Valiant Spell Tracker'),
-          React.createElement('span',{style:{color:'var(--text3)',fontSize:'18px'}},'›')
-        ),
-        React.createElement('div',{style:{padding:'10px 16px 14px',fontSize:'12px',color:'var(--text3)',textAlign:'center'}},'Valiant Spell Tracker v1.0 · Unofficial')
-      )
+      React.createElement(SettingsPage,{
+        desktop:true,themeMode,setThemeMode,
+        onShowTutorial:()=>{setShowSettings(false);setShowTutorial(true);},
+        onShowAbout:()=>{setShowSettings(false);setShowAbout(true);}
+      })
     ),
     hideSidebar&&tab==='spells'&&filterDropdownOpen&&React.createElement('div',{className:'d-filter-backdrop',onClick:()=>setFilterDropdownOpen(false)}),
     hideSidebar&&tab==='spells'&&filterDropdownOpen&&React.createElement('div',{className:'d-filter-dropdown'},
@@ -2780,7 +2784,8 @@ const TUTORIAL_STEPS = [
     tips:[
       ['Appearance', 'Open the gear and choose Light, Dark or System. System follows your device theme.'],
       ['Saved on this device', 'Your characters, custom spells and print preferences are stored locally. Export homebrew before clearing your app or browser data.'],
-      ['Help', 'Choose Tutorial to revisit these steps, or open About Valiant Spell Tracker for app information and credits.']
+      ['Help', 'Revisit the Tutorial, email the developer with feedback, or open About Valiant Spell Tracker for credits.'],
+      ['Share with Friends', 'Send a link to the app without sharing your characters or custom spells.']
     ]
   }
 ];
