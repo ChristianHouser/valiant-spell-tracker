@@ -2539,7 +2539,7 @@ function PrintCardsModal({ onClose }) {
   const check=(checked,onChange,label)=>React.createElement('label',{style:{display:'flex',alignItems:'center',gap:'10px',cursor:'pointer',fontSize:'14px',color:'var(--text2)',padding:'4px 0'}},
     React.createElement('input',{type:'checkbox',checked,onChange:e=>onChange(e.target.checked),style:{accentColor:'var(--accent)',width:'18px',height:'18px',cursor:'pointer'}}),label);
   const numInput=(val,set,min,max,label)=>React.createElement('label',{style:{fontSize:'13px',color:'var(--text2)',display:'flex',alignItems:'center',gap:'6px'}},label,
-    React.createElement('input',{type:'number',inputMode:'decimal',value:val,min,max,step:0.05,onChange:e=>{set(e.target.value);setPdfReady(null);},style:{width:'70px',padding:'6px 8px',background:'var(--bg)',border:'1px solid var(--border2)',borderRadius:'8px',color:'var(--text)',fontSize:'14px',fontFamily:'Inter,sans-serif'}}));
+    React.createElement('input',{type:'number',inputMode:'decimal',value:val,min,max,step:0.05,onChange:e=>{set(e.target.value);setPdfReady(null);},style:{width:'70px',padding:'6px 8px',background:'var(--bg)',border:'1px solid var(--border2)',borderRadius:'8px',color:'var(--text)',fontSize:'var(--compact-field-size)',fontFamily:'Inter,sans-serif'}}));
 
   // ── STEP 1: spells
   const charPicker=()=>{
@@ -2553,7 +2553,7 @@ function PrintCardsModal({ onClose }) {
     );
   };
   const spellPicker=()=>React.createElement('div',{style:{display:'flex',flexDirection:'column',gap:'8px',minHeight:0,flex:1}},
-    React.createElement('input',{placeholder:'Search spells or class…',value:selFilter,onChange:e=>setSelFilter(e.target.value),style:{width:'100%',padding:'9px 12px',background:'var(--bg3)',border:'1px solid var(--border2)',borderRadius:'10px',color:'var(--text)',fontSize:'15px',fontFamily:'Inter,sans-serif',boxSizing:'border-box'}}),
+    React.createElement('input',{placeholder:'Search spells or class…',value:selFilter,onChange:e=>setSelFilter(e.target.value),style:{width:'100%',padding:'9px 12px',background:'var(--bg3)',border:'1px solid var(--border2)',borderRadius:'10px',color:'var(--text)',fontSize:'var(--field-size)',fontFamily:'Inter,sans-serif',boxSizing:'border-box'}}),
     row(
       React.createElement('button',{type:'button',style:pill(false),onClick:()=>setSelection([...selectedNames,...visibleSpells.map(s=>s.name)])},'Select all shown'),
       React.createElement('button',{type:'button',style:pill(false),onClick:()=>setSelection([])},'Clear'),
@@ -2640,7 +2640,7 @@ function PrintCardsModal({ onClose }) {
       check(cropMarks,v=>{setCropMarks(v);setPdfReady(null);},'Crop / cut marks'),
       check(doubleSided,v=>{setDoubleSided(v);setPdfReady(null);},'Double-sided (adds card backs)'),
       doubleSided&&React.createElement('label',{style:{display:'flex',alignItems:'center',gap:'10px',fontSize:'14px',color:'var(--text2)',marginTop:'6px'}},'Card back',
-        React.createElement('select',{value:backClass,onChange:e=>{setBackClass(e.target.value);setPdfReady(null);},style:{padding:'6px 8px',background:'var(--bg3)',border:'1px solid var(--border2)',borderRadius:'8px',color:'var(--text)',fontSize:'14px',fontFamily:'Inter,sans-serif'}},
+        React.createElement('select',{value:backClass,onChange:e=>{setBackClass(e.target.value);setPdfReady(null);},style:{padding:'6px 8px',background:'var(--bg3)',border:'1px solid var(--border2)',borderRadius:'8px',color:'var(--text)',fontSize:'var(--compact-field-size)',fontFamily:'Inter,sans-serif'}},
           React.createElement('option',{value:'auto'},"Match each spell's class"),
           Object.keys(CLASS_COLORS_PDF).map(c=>React.createElement('option',{key:c,value:c},c))))
     ))
