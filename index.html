@@ -358,6 +358,20 @@ function loadChars() {
 function saveChars(chars) {
   try { localStorage.setItem('tov_characters', JSON.stringify(chars)); } catch {}
 }
+// Rename (newName) or remove (newName=null) a spell everywhere a character references it.
+function replaceSpellInCharacters(oldName, newName) {
+  const fix = a => Array.isArray(a) ? [...new Set(newName ? a.map(x => x === oldName ? newName : x) : a.filter(x => x !== oldName))] : a;
+  let changed = false;
+  const next = loadChars().map(c => {
+    const touched = [c.knownSpells, c.preparedSpells, c.roteSpells, c.roteFreeUsed].some(a => Array.isArray(a) && a.includes(oldName)) || c.masteredSpell === oldName;
+    if (!touched) return c;
+    changed = true;
+    return { ...c, knownSpells: fix(c.knownSpells), preparedSpells: fix(c.preparedSpells), roteSpells: fix(c.roteSpells), roteFreeUsed: fix(c.roteFreeUsed),
+      masteredSpell: c.masteredSpell === oldName ? (newName || '') : c.masteredSpell };
+  });
+  if (changed) { saveChars(next); try { window.dispatchEvent(new Event('tov-characters-changed')); } catch {} }
+  return changed;
+}
 // ── Free vs Pro ─────────────────────────────────────────────────
 // Until store purchases (RevenueCat) are wired in, Pro is a developer test switch.
 // Open the app once with ?dev=1 to reveal the switch in Settings.
@@ -1730,6 +1744,8 @@ function CharacterDetail({character, onBack, onUpdate}) {
 
 function CharactersPage({isMobile,selectedCharId,setSelectedCharId}) {
   const [chars,setChars]=useState(loadChars);
+  const [charsVersion,setCharsVersion]=useState(0);
+  useEffect(()=>{ const f=()=>{ setChars(loadChars()); setCharsVersion(v=>v+1); }; window.addEventListener('tov-characters-changed',f); return ()=>window.removeEventListener('tov-characters-changed',f); },[]);
   const [creating,setCreating]=useState(false);
   const selectedChar=chars.find(c=>c.id===selectedCharId)||null;
   const {isPro,openPaywall}=useEntitlement();
@@ -1754,7 +1770,7 @@ function CharactersPage({isMobile,selectedCharId,setSelectedCharId}) {
   const classOf=c=>[...c.classes.map(cls=>`${cls}${c.levels[cls]>0?` ${c.levels[cls]}`:''}`).join(', ')].join('');
 
   useEffect(()=>{ if(selectedCharId){ return pushBack(()=>setSelectedCharId(null)); } },[!!selectedCharId]);
-  if (selectedChar) return React.createElement(CharacterDetail,{character:selectedChar,onBack:()=>setSelectedCharId(null),onUpdate:handleUpdate});
+  if (selectedChar) return React.createElement(CharacterDetail,{key:selectedChar.id+':'+charsVersion,character:selectedChar,onBack:()=>setSelectedCharId(null),onUpdate:handleUpdate});
   return React.createElement('div',{className:isMobile?'chars-page':'chars-page-desktop'},
     React.createElement('div',{style:isMobile?{width:'100%'}:{width:'100%',maxWidth:'560px',alignSelf:'center'}},
     React.createElement('div',{className:'chars-header-row'},
@@ -1802,6 +1818,7 @@ function AddSpellPopup({spell, onClose, isMobile}) {
     const updated = {...char, knownSpells: [...known, spell.name]};
     const next = chars.map(c => c.id === char.id ? updated : c);
     saveChars(next);
+    try { window.dispatchEvent(new Event('tov-characters-changed')); } catch {}
     setChars(next);
     setAddedTo(char.name);
     setStep('added');
@@ -3470,18 +3487,22 @@ function HomebrewPage({onClose}) {
   const closeDetail=()=>setSelectedSpell(null);
 
   const handleSaveSpell=spell=>{
-    setSpells(prev=>{
-      const next=editingSpell?prev.map(s=>s.id===spell.id?spell:s):[...prev,spell];
-      saveHomebrewSpells(next);
-      return next;
-    });
+    const before=editingSpell?spells.find(s=>s.id===spell.id):null;
+    const next=editingSpell?spells.map(s=>s.id===spell.id?spell:s):[...spells,spell];
+    setSpells(next); saveHomebrewSpells(next);
+    if(before&&before.name&&before.name!==spell.name&&!SPELLS_DATA.some(s=>s.name===before.name)&&!next.some(s=>s.name===before.name))
+      replaceSpellInCharacters(before.name,spell.name);
     closeForm();
     setSelectedSpell(spell);
   };
 
   const handleDelete=id=>{
-    if(!window.confirm('Delete this spell?')) return;
-    setSpells(prev=>{ const next=prev.filter(s=>s.id!==id); saveHomebrewSpells(next); return next; });
+    const sp=spells.find(s=>s.id===id);
+    if(!window.confirm('Delete this spell? It will also be removed from any characters that have it.')) return;
+    const next=spells.filter(s=>s.id!==id);
+    setSpells(next); saveHomebrewSpells(next);
+    if(sp&&sp.name&&!SPELLS_DATA.some(s=>s.name===sp.name)&&!next.some(s=>s.name===sp.name)) replaceSpellInCharacters(sp.name,null);
+    if(selectedSpell&&selectedSpell.id===id) setSelectedSpell(null);
   };
 
   const fileInputRef=useRef(null);
