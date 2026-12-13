@@ -56,6 +56,9 @@ function loadDevMode(){
     return localStorage.getItem('tov_dev')==='1';
   }catch{ return false; }
 }
+// The Pro offer shown once per launch to Free users, unless they tick "Don't show this again".
+function loadHideLaunchOffer(){ try{ return localStorage.getItem('tov_hide_pro_offer')==='1'; }catch{ return false; } }
+function saveHideLaunchOffer(v){ try{ if(v) localStorage.setItem('tov_hide_pro_offer','1'); else localStorage.removeItem('tov_hide_pro_offer'); }catch{} }
 function ProBadge(){ return React.createElement('span',{className:'pro-badge'},'Pro'); }
 
 const PAYWALL_REASONS={
@@ -64,8 +67,11 @@ const PAYWALL_REASONS={
   filters:'Saving Throw and Casting Time filters are part of Pro.',
   print:"Custom fonts, text size, and printing a character's spells in one tap are part of Pro."
 };
-function PaywallModal({reason,onClose}){
-  useEffect(()=>pushBack(onClose),[]);
+function PaywallModal({reason,onClose,launch=false}){
+  const [hideNext,setHideNext]=useState(false);
+  const hideRef=useRef(false);
+  const close=()=>{ if(launch&&hideRef.current) saveHideLaunchOffer(true); onClose(); };
+  useEffect(()=>pushBack(close),[]);
   const perks=[
     ['Unlimited characters',`Free: ${FREE_LIMITS.characters}`],
     ['Unlimited homebrew spells',`Free: ${FREE_LIMITS.homebrew}`],
@@ -73,7 +79,7 @@ function PaywallModal({reason,onClose}){
     ['Print a character\'s spells in one tap, custom fonts & text size',''],
     ['Cloud sync across your devices','Sign in with email, Google, or Apple']
   ];
-  return React.createElement('div',{onClick:onClose,style:{position:'fixed',inset:0,zIndex:9000,background:'rgba(0,0,0,0.7)',display:'flex',alignItems:'flex-end',justifyContent:'center'}},
+  return React.createElement('div',{onClick:close,style:{position:'fixed',inset:0,zIndex:9000,background:'rgba(0,0,0,0.7)',display:'flex',alignItems:'flex-end',justifyContent:'center'}},
     React.createElement('div',{role:'dialog','aria-modal':'true','aria-label':'Valiant Pro',onClick:e=>e.stopPropagation(),
       style:{width:'100%',maxWidth:'480px',background:'var(--bg2)',borderRadius:'20px 20px 0 0',padding:'24px 24px calc(24px + env(safe-area-inset-bottom, 0px))',maxHeight:'85vh',overflowY:'auto',border:'1px solid var(--border2)'}},
       React.createElement('div',{style:{width:'36px',height:'4px',background:'var(--border2)',borderRadius:'2px',margin:'0 auto 18px'}}),
@@ -91,7 +97,11 @@ function PaywallModal({reason,onClose}){
       ),
       React.createElement('div',{style:{fontSize:'13px',color:'var(--text3)',textAlign:'center',marginBottom:'14px'}},'No ads, ever — on Free or Pro.'),
       React.createElement('button',{disabled:true,style:{width:'100%',padding:'13px',borderRadius:'10px',border:'1px solid var(--accent)',background:'var(--accent-bg)',color:'var(--accent)',fontSize:'15px',fontWeight:700,fontFamily:'Inter,sans-serif',opacity:0.7,cursor:'default'}},'Upgrades coming soon'),
-      React.createElement('button',{onClick:onClose,style:{width:'100%',marginTop:'10px',padding:'12px',borderRadius:'10px',border:'1px solid var(--border2)',background:'var(--bg3)',color:'var(--text)',fontSize:'15px',fontWeight:600,fontFamily:'Inter,sans-serif',cursor:'pointer'}},'Not now')
+      React.createElement('button',{onClick:close,style:{width:'100%',marginTop:'10px',padding:'12px',borderRadius:'10px',border:'1px solid var(--border2)',background:'var(--bg3)',color:'var(--text)',fontSize:'15px',fontWeight:600,fontFamily:'Inter,sans-serif',cursor:'pointer'}},'Not now'),
+      launch&&React.createElement('label',{style:{display:'flex',alignItems:'center',justifyContent:'center',gap:'10px',marginTop:'14px',fontSize:'14px',color:'var(--text2)',cursor:'pointer'}},
+        React.createElement('input',{type:'checkbox',checked:hideNext,onChange:e=>{hideRef.current=e.target.checked;setHideNext(e.target.checked);},
+          style:{width:'20px',height:'20px',accentColor:'var(--accent)',cursor:'pointer',margin:0}}),
+        "Don't show this again")
     )
   );
 }
@@ -1615,6 +1625,20 @@ function SettingsAction({icon,label,description,href,onClick,disabled}) {
   );
 }
 
+function AccountSection({section}) {
+  const {isPro,openPaywall}=useEntitlement();
+  // Accounts (Firebase) are Pro-only and not wired up yet, so sign-in rows are placeholders.
+  return React.createElement(React.Fragment,null,
+    section('Account'),
+    !isPro&&React.createElement(SettingsAction,{icon:'pro',label:'Upgrade to Pro',
+      description:'Unlock premium features, cloud backup, and cross-device syncing.',onClick:()=>openPaywall('')}),
+    isPro&&React.createElement(SettingsAction,{icon:'account',label:'Create Account',disabled:true,
+      description:'Back up and sync your characters across devices. Coming soon.'}),
+    React.createElement(SettingsAction,{icon:'account',label:isPro?'Sign In':'Already have Pro? Sign in',disabled:true,
+      description:'Coming soon. Your data is saved on this device.'})
+  );
+}
+
 function SettingsPage({themeMode,setThemeMode,onShowAbout,onShowTutorial,desktop=false}) {
   const [shareStatus,setShareStatus]=useState('');
   async function shareApp(){
@@ -1639,6 +1663,7 @@ function SettingsPage({themeMode,setThemeMode,onShowAbout,onShowTutorial,desktop
     className:desktop?'settings-panel settings-desktop':'settings-panel settings-mobile',
     onClick:desktop?event=>event.stopPropagation():undefined
   },
+    React.createElement(AccountSection,{section}),
     section('Display'),
     React.createElement('div',{className:'settings-appearance'},
       React.createElement('span',null,'Appearance',React.createElement('small',null,themeMode==='system'?'Matches your device':'Always '+themeMode)),
@@ -1687,6 +1712,9 @@ function createAppIcons(){
     rate:line(p('m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3L7 14.2 2 9.3l6.9-1Z')),
     share:line(React.createElement('circle',{cx:5,cy:12,r:3}),React.createElement('circle',{cx:18,cy:5,r:3}),React.createElement('circle',{cx:18,cy:19,r:3}),p('m7.7 10.6 7.6-4.2m-7.6 7.2 7.6 4.2')),
     info:line(React.createElement('circle',{cx:12,cy:12,r:10}),p('M12 11v6m0-10v.2')),
+    account:line(React.createElement('circle',{cx:12,cy:8,r:4}),p('M4 21a8 8 0 0 1 16 0')),
+    pro:React.createElement('svg',{viewBox:'0 0 24 24','aria-hidden':'true'},
+      React.createElement('path',{fill:'currentColor',d:'M12 1.5c.5 5.2 2.3 9 10.5 10.5-8.2 1.5-10 5.3-10.5 10.5-.5-5.2-2.3-9-10.5-10.5C9.7 10.5 11.5 6.7 12 1.5z'})),
     filter:line(React.createElement('polygon',{points:'22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3'})),
     print:line(React.createElement('polyline',{points:'6 9 6 2 18 2 18 9'}),
       p('M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2'),
@@ -3168,18 +3196,21 @@ function App() {
   const [devMode]=useState(loadDevMode);
   const [isPro,setIsPro]=useState(()=>{ const v=loadDevMode()?loadDevPro():null; return v===null?DEFAULT_PRO:v; });
   const [paywallReason,setPaywallReason]=useState(null);
+  const [launchOffer,setLaunchOffer]=useState(false);
+  const dismissSplash=()=>{ setShowSplash(false); if(!isPro&&!loadHideLaunchOffer()) setLaunchOffer(true); };
   const pro=useMemo(()=>({isPro,devMode,openPaywall:r=>setPaywallReason(r||''),setDevPro:v=>{setIsPro(v);saveDevPro(v);}}),[isPro,devMode]);
   useEffect(()=>{ document.body.classList.toggle('light',!dark); document.documentElement.style.colorScheme=dark?'dark':'light'; },[dark]);
   const filtered=useFiltered(search,filters,isPro);
   const shared={dark,themeMode,setThemeMode,search,setSearch,filters,setFilters,filtered,showTutorial,setShowTutorial,showPrint,setShowPrint,tab,setTab,selectedCharId,setSelectedCharId,showHomebrew,setShowHomebrew};
   return React.createElement(ProContext.Provider,{value:pro},React.createElement('div',null,
-    showSplash&&React.createElement(SplashScreen,{onDismiss:()=>setShowSplash(false)}),
+    showSplash&&React.createElement(SplashScreen,{onDismiss:dismissSplash}),
     React.createElement(DesktopApp,shared),
     React.createElement(MobileApp,shared),
     showTutorial&&React.createElement(TutorialOverlay,{onClose:()=>setShowTutorial(false)}),
     showPrint&&React.createElement(PrintCardsModal,{onClose:()=>setShowPrint(false)}),
     showHomebrew&&React.createElement(HomebrewPage,{onClose:()=>setShowHomebrew(false)}),
-    paywallReason!==null&&React.createElement(PaywallModal,{reason:paywallReason,onClose:()=>setPaywallReason(null)})
+    paywallReason!==null&&React.createElement(PaywallModal,{reason:paywallReason,onClose:()=>setPaywallReason(null)}),
+    launchOffer&&paywallReason===null&&React.createElement(PaywallModal,{launch:true,onClose:()=>setLaunchOffer(false)})
   ));
 }
 
