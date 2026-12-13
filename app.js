@@ -44,7 +44,7 @@ const FREE_LIMITS={characters:1,homebrew:3};
 // Testing phase: everyone is Pro by default. Set to false when store purchases go live.
 const DEFAULT_PRO=true;
 const PRO_FILTER_KEYS=['selSave','selCast'];
-const ProContext=React.createContext({isPro:false,openPaywall:()=>{},devMode:false,setDevPro:()=>{}});
+const ProContext=React.createContext({isPro:false,openPaywall:()=>{},openSignIn:()=>{},devMode:false,setDevPro:()=>{}});
 function useEntitlement(){ return React.useContext(ProContext); }
 function loadDevPro(){ try{ const v=localStorage.getItem('tov_dev_pro'); return v===null?null:v==='1'; }catch{ return null; } }
 function saveDevPro(v){ try{ localStorage.setItem('tov_dev_pro',v?'1':'0'); }catch{} }
@@ -1626,16 +1626,69 @@ function SettingsAction({icon,label,description,href,onClick,disabled}) {
 }
 
 function AccountSection({section}) {
-  const {isPro,openPaywall}=useEntitlement();
-  // Accounts (Firebase) are Pro-only and not wired up yet, so sign-in rows are placeholders.
+  const {isPro,openPaywall,openSignIn}=useEntitlement();
   return React.createElement(React.Fragment,null,
     section('Account'),
     !isPro&&React.createElement(SettingsAction,{icon:'pro',label:'Upgrade to Pro',
       description:'Unlock premium features, cloud backup, and cross-device syncing.',onClick:()=>openPaywall('')}),
-    isPro&&React.createElement(SettingsAction,{icon:'account',label:'Create Account',disabled:true,
-      description:'Back up and sync your characters across devices. Coming soon.'}),
-    React.createElement(SettingsAction,{icon:'account',label:isPro?'Sign In':'Already have Pro? Sign in',disabled:true,
-      description:'Coming soon. Your data is saved on this device.'})
+    React.createElement(SettingsAction,{icon:'account',label:isPro?'Sign In':'Already have Pro? Sign in',
+      description:isPro?'Back up and sync your characters across devices.':'Restore your Pro membership and synced data.',
+      onClick:openSignIn})
+  );
+}
+
+// One screen for both signing in and creating an account. Google and Apple handle
+// both automatically; only email needs the toggle. Placeholder until Firebase is connected.
+function SignInModal({onClose}){
+  const [mode,setMode]=useState('signin');
+  const [email,setEmail]=useState('');
+  const [password,setPassword]=useState('');
+  const [confirm,setConfirm]=useState('');
+  const [notice,setNotice]=useState('');
+  useEffect(()=>pushBack(onClose),[]);
+  const creating=mode==='create';
+  const switchMode=()=>{ setMode(creating?'signin':'create'); setConfirm(''); setNotice(''); };
+  const comingSoon=()=>setNotice('Accounts are coming soon. Nothing was sent, and your data is still saved on this device.');
+  const submit=e=>{
+    e.preventDefault();
+    if(creating&&password!==confirm){ setNotice('Passwords don\'t match.'); return; }
+    comingSoon();
+  };
+  const font='Inter,sans-serif';
+  const provider=label=>React.createElement('button',{type:'button',onClick:comingSoon,
+    style:{width:'100%',padding:'12px',borderRadius:'10px',border:'1px solid var(--border2)',background:'var(--bg3)',color:'var(--text)',fontSize:'15px',fontWeight:600,fontFamily:font,cursor:'pointer'}},label);
+  const field=(label,props)=>React.createElement('label',{style:{display:'block',fontSize:'13px',fontWeight:600,color:'var(--text2)'}},label,
+    React.createElement('input',{...props,required:true,
+      style:{display:'block',width:'100%',boxSizing:'border-box',marginTop:'6px',padding:'11px 12px',background:'var(--bg3)',color:'var(--text)',fontSize:'16px',fontFamily:font,border:'1px solid var(--border2)',borderRadius:'10px'}}));
+  const link=(text,onClick)=>React.createElement('button',{type:'button',onClick,
+    style:{background:'none',border:0,padding:'4px',color:'var(--accent)',fontSize:'14px',fontWeight:600,fontFamily:font,cursor:'pointer'}},text);
+  return React.createElement('div',{onClick:onClose,style:{position:'fixed',inset:0,zIndex:9000,background:'rgba(0,0,0,0.7)',display:'flex',alignItems:'flex-end',justifyContent:'center'}},
+    React.createElement('div',{role:'dialog','aria-modal':'true','aria-label':creating?'Create Account':'Sign In',onClick:e=>e.stopPropagation(),
+      style:{width:'100%',maxWidth:'480px',background:'var(--bg2)',borderRadius:'20px 20px 0 0',padding:'24px 24px calc(24px + env(safe-area-inset-bottom, 0px))',maxHeight:'90vh',overflowY:'auto',border:'1px solid var(--border2)',boxSizing:'border-box'}},
+      React.createElement('div',{style:{width:'36px',height:'4px',background:'var(--border2)',borderRadius:'2px',margin:'0 auto 18px'}}),
+      React.createElement('div',{style:{fontFamily:"'Cinzel',serif",fontSize:'22px',fontWeight:600,color:'var(--text)',textAlign:'center'}},creating?'Create Account':'Sign In'),
+      React.createElement('div',{style:{fontSize:'13px',color:'var(--text3)',textAlign:'center',margin:'6px 0 18px'}},'Accounts are part of Pro, for cloud backup and sync.'),
+      React.createElement('div',{style:{display:'flex',flexDirection:'column',gap:'10px'}},
+        provider('Continue with Apple'),
+        provider('Continue with Google')
+      ),
+      React.createElement('div',{style:{display:'flex',alignItems:'center',gap:'10px',margin:'18px 0',color:'var(--text3)',fontSize:'12px'}},
+        React.createElement('span',{style:{flex:1,height:'1px',background:'var(--border2)'}}),'or',
+        React.createElement('span',{style:{flex:1,height:'1px',background:'var(--border2)'}})),
+      React.createElement('form',{onSubmit:submit,style:{display:'flex',flexDirection:'column',gap:'12px'}},
+        field('Email',{type:'email',autoComplete:'email',value:email,onChange:e=>setEmail(e.target.value)}),
+        field('Password',{type:'password',autoComplete:creating?'new-password':'current-password',minLength:creating?6:undefined,value:password,onChange:e=>setPassword(e.target.value)}),
+        creating&&field('Confirm password',{type:'password',autoComplete:'new-password',value:confirm,onChange:e=>setConfirm(e.target.value)}),
+        React.createElement('button',{type:'submit',
+          style:{width:'100%',marginTop:'4px',padding:'13px',borderRadius:'10px',border:'1px solid var(--accent)',background:'var(--accent)',color:'var(--bg2)',fontSize:'15px',fontWeight:700,fontFamily:font,cursor:'pointer'}},creating?'Create Account':'Sign In')
+      ),
+      notice&&React.createElement('div',{role:'status',style:{marginTop:'12px',fontSize:'13px',color:'var(--text2)',textAlign:'center',lineHeight:1.5}},notice),
+      React.createElement('div',{style:{textAlign:'center',marginTop:'10px'}},
+        !creating&&link('Forgot password?',comingSoon)),
+      React.createElement('div',{style:{textAlign:'center',marginTop:'6px',fontSize:'14px',color:'var(--text2)'}},
+        creating?'Already have an account? ':'Don\'t have an account? ',
+        link(creating?'Sign in':'Create one',switchMode))
+    )
   );
 }
 
@@ -3198,7 +3251,8 @@ function App() {
   const [paywallReason,setPaywallReason]=useState(null);
   const [launchOffer,setLaunchOffer]=useState(false);
   const dismissSplash=()=>{ setShowSplash(false); if(!isPro&&!loadHideLaunchOffer()) setLaunchOffer(true); };
-  const pro=useMemo(()=>({isPro,devMode,openPaywall:r=>setPaywallReason(r||''),setDevPro:v=>{setIsPro(v);saveDevPro(v);}}),[isPro,devMode]);
+  const [showSignIn,setShowSignIn]=useState(false);
+  const pro=useMemo(()=>({isPro,devMode,openPaywall:r=>setPaywallReason(r||''),openSignIn:()=>setShowSignIn(true),setDevPro:v=>{setIsPro(v);saveDevPro(v);}}),[isPro,devMode]);
   useEffect(()=>{ document.body.classList.toggle('light',!dark); document.documentElement.style.colorScheme=dark?'dark':'light'; },[dark]);
   const filtered=useFiltered(search,filters,isPro);
   const shared={dark,themeMode,setThemeMode,search,setSearch,filters,setFilters,filtered,showTutorial,setShowTutorial,showPrint,setShowPrint,tab,setTab,selectedCharId,setSelectedCharId,showHomebrew,setShowHomebrew};
@@ -3210,7 +3264,8 @@ function App() {
     showPrint&&React.createElement(PrintCardsModal,{onClose:()=>setShowPrint(false)}),
     showHomebrew&&React.createElement(HomebrewPage,{onClose:()=>setShowHomebrew(false)}),
     paywallReason!==null&&React.createElement(PaywallModal,{reason:paywallReason,onClose:()=>setPaywallReason(null)}),
-    launchOffer&&paywallReason===null&&React.createElement(PaywallModal,{launch:true,onClose:()=>setLaunchOffer(false)})
+    launchOffer&&paywallReason===null&&React.createElement(PaywallModal,{launch:true,onClose:()=>setLaunchOffer(false)}),
+    showSignIn&&React.createElement(SignInModal,{onClose:()=>setShowSignIn(false)})
   ));
 }
 
