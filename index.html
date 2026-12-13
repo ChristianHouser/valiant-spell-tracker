@@ -2408,131 +2408,39 @@ function drawCropMarks(doc, x, y, w, h) {
   });
 }
 
-// ── Class Emblem (drawn with jsPDF primitives) ─────────────────
-function drawClassEmblem(doc, cls, cx, cy, r) {
-  doc.setLineWidth(0.007);
-  // Outer circle
-  doc.circle(cx, cy, r, 'D');
-  // Inner circle
-  doc.circle(cx, cy, r*0.78, 'D');
+const CLASS_ICON_PATHS={
+  Barbarian:'M14 12L5.5 20.5C4.67 21.33 3.33 21.33 2.5 20.5C1.67 19.67 1.67 18.33 2.5 17.5L11 9M15 13L9 7L13 3L19 9L22 9C21.56 12.67 18.67 15.56 15 16Z',
+  Bard:'M9 18L9 5L21 3L21 16M3 18C3 19.66 4.34 21 6 21C7.66 21 9 19.66 9 18C9 16.34 7.66 15 6 15C4.34 15 3 16.34 3 18ZM15 16C15 17.66 16.34 19 18 19C19.66 19 21 17.66 21 16C21 14.34 19.66 13 18 13C16.34 13 15 14.34 15 16Z',
+  Cleric:'M8 12C8 14.21 9.79 16 12 16C14.21 16 16 14.21 16 12C16 9.79 14.21 8 12 8C9.79 8 8 9.79 8 12ZM12 2L12 4M12 20L12 22M4.93 4.93L6.34 6.34M17.66 17.66L19.07 19.07M2 12L4 12M20 12L22 12M6.34 17.66L4.93 19.07M19.07 4.93L17.66 6.34',
+  Druid:'M11 20C7.36 20.01 4.32 17.23 4 13.6C3.69 9.97 6.21 6.71 9.8 6.1C15.5 5 17 4.48 19 2C20 4 21 6.18 21 10C21 15.5 16.22 20 11 20ZM2 21C2 18 3.85 15.64 7.08 15C9.5 14.52 12 13 13 12',
+  Fighter:'M14.5 17.5L3 6L3 3L6 3L17.5 14.5M13 19L19 13M16 16L20 20M19 21L21 19',
+  Mechanist:'M12 20C16.42 20 20 16.42 20 12C20 7.58 16.42 4 12 4C7.58 4 4 7.58 4 12C4 16.42 7.58 20 12 20ZM12 14C13.1 14 14 13.1 14 12C14 10.9 13.1 10 12 10C10.9 10 10 10.9 10 12C10 13.1 10.9 14 12 14ZM12 2L12 4M12 22L12 20M17 20.66L16 18.93M11 10.27L7 3.34M20.66 17L18.93 16M3.34 7L5.07 8M14 12L22 12M2 12L4 12M20.66 7L18.93 8M3.34 17L5.07 16M17 3.34L16 5.07M11 13.73L7 20.66',
+  Monk:'M18 11L18 6C18 4.9 17.1 4 16 4C14.9 4 14 4.9 14 6M14 10L14 4C14 2.9 13.1 2 12 2C10.9 2 10 2.9 10 4L10 6M10 10.5L10 6C10 4.9 9.1 4 8 4C6.9 4 6 4.9 6 6L6 14M18 8C18 6.9 18.9 6 20 6C21.1 6 22 6.9 22 8L22 14C22 18.42 18.42 22 14 22L12 22C9.2 22 7.5 21.14 6.01 19.66L2.41 16.06C1.7 15.27 1.73 14.06 2.48 13.3C3.24 12.55 4.45 12.52 5.24 13.24L7 15',
+  Paladin:'M20 13C20 18 16.5 20.5 12.34 21.95C12.12 22.02 11.89 22.02 11.67 21.94C7.5 20.5 4 18 4 13L4 6C4 5.45 4.45 5 5 5C7 5 9.5 3.8 11.24 2.28C11.68 1.91 12.32 1.91 12.76 2.28C14.51 3.81 17 5 19 5C19.55 5 20 5.45 20 6Z',
+  Ranger:'M17 3L21 3L21 7M18.57 11.08C20 13.87 20.37 17.07 19.62 20.11C19.53 20.51 19.23 20.83 18.83 20.95C18.44 21.07 18.02 20.98 17.71 20.71L14 17M7 10L3.29 6.29C3.02 5.98 2.93 5.56 3.05 5.17C3.17 4.78 3.49 4.48 3.89 4.38C6.93 3.63 10.13 4 12.92 5.43M7 14C6.55 14 6.11 14.18 5.79 14.5L3.15 17.15C3 17.29 2.96 17.5 3.04 17.69C3.12 17.88 3.3 18 3.5 18L5 18C5.55 18 6 18.45 6 19L6 20.5C6 20.7 6.12 20.89 6.31 20.96C6.5 21.04 6.71 21 6.85 20.85L9.5 18.21C9.82 17.89 10 17.45 10 17L10 15C10 14.45 9.55 14 9 14ZM9.71 14.29L21 3',
+  Rogue:'M18 11C16.5 11 15.5 11.5 15 13M4 6C2.9 6 2 6.9 2 8L2 12C2 14.76 4.24 17 7 17C8.85 17.07 10.61 17.78 12 19C13.39 17.78 15.15 17.07 17 17C19.76 17 22 14.76 22 12L22 8C22 6.9 21.1 6 20 6L17 6C15.15 6.07 13.39 6.78 12 8C10.61 6.78 8.85 6.07 7 6ZM6 11C7.5 11 8.5 11.5 9 13',
+  Sorcerer:'M9.94 15.5C9.76 14.8 9.2 14.24 8.5 14.06L2.37 12.48C2.15 12.42 2 12.22 2 12C2 11.78 2.15 11.58 2.36 11.52L8.5 9.94C9.2 9.75 9.75 9.2 9.94 8.5L11.52 2.37C11.58 2.15 11.78 2 12 2C12.22 2 12.42 2.15 12.48 2.37L14.06 8.5C14.24 9.2 14.8 9.76 15.5 9.94L21.63 11.52C21.85 11.58 22 11.78 22 12C22 12.22 21.85 12.42 21.63 12.48L15.5 14.06C14.8 14.24 14.24 14.8 14.06 15.5L12.48 21.63C12.42 21.85 12.22 22 12 22C11.78 22 11.58 21.85 11.52 21.63ZM20 3L20 7M22 5L18 5M4 17L4 19M5 18L3 18',
+  Theurge:'M12 7L12 21M16 12L18 12M16 8L18 8M3 18C2.45 18 2 17.55 2 17L2 4C2 3.45 2.45 3 3 3L8 3C10.21 3 12 4.79 12 7C12 4.79 13.79 3 16 3L21 3C21.55 3 22 3.45 22 4L22 17C22 17.55 21.55 18 21 18L15 18C13.34 18 12 19.34 12 21C12 19.34 10.66 18 9 18ZM6 12L8 12M6 8L8 8',
+  Vanguard:'M4 15C4 15 5 14 8 14C11 14 13 16 16 16C19 16 20 15 20 15L20 3C20 3 19 4 16 4C13 4 11 2 8 2C5 2 4 3 4 3ZM4 22L4 15',
+  Warlock:'M2.06 12.35C1.98 12.12 1.98 11.88 2.06 11.65C3.72 7.63 7.65 5 12 5C16.35 5 20.28 7.63 21.94 11.65C22.02 11.88 22.02 12.12 21.94 12.35C20.28 16.37 16.35 19 12 19C7.65 19 3.72 16.37 2.06 12.35M9 12C9 13.66 10.34 15 12 15C13.66 15 15 13.66 15 12C15 10.34 13.66 9 12 9C10.34 9 9 10.34 9 12Z',
+  Witch:'M12 3C9.51 5.49 9.51 9.51 12 12C14.49 14.49 18.51 14.49 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3Z',
+  Wizard:'M21.64 3.64L20.36 2.36C20.13 2.13 19.82 2 19.5 2C19.18 2 18.87 2.13 18.64 2.36L2.36 18.64C2.13 18.87 2 19.18 2 19.5C2 19.82 2.13 20.13 2.36 20.36L3.64 21.64C3.87 21.87 4.18 22 4.5 22C4.82 22 5.13 21.87 5.36 21.64L21.64 5.36C21.87 5.13 22 4.82 22 4.5C22 4.18 21.87 3.87 21.64 3.64M14 7L17 10M5 6L5 10M19 14L19 18M10 2L10 4M7 8L3 8M21 16L17 16M11 3L9 3',
+};
 
-  const lw = 0.006; doc.setLineWidth(lw);
-  const p = (angle, radius) => [cx + Math.cos(angle)*radius, cy + Math.sin(angle)*radius];
-  const line = (x1,y1,x2,y2) => doc.line(x1,y1,x2,y2);
-
-  const s = r * 0.55; // inner symbol scale
-
-  if (cls === 'Bard') {
-    // Lyre: vertical oval + 3 strings
-    doc.ellipse(cx, cy, s*0.5, s*0.75, 'D');
-    for (let i=-1;i<=1;i++) line(cx+i*s*0.18, cy-s*0.75, cx+i*s*0.18, cy+s*0.2);
-    line(cx-s*0.5, cy+s*0.3, cx+s*0.5, cy+s*0.3);
-  } else if (cls === 'Cleric') {
-    // Sun: circle + 8 rays
-    doc.circle(cx, cy, s*0.35, 'D');
-    for (let i=0;i<8;i++) {
-      const a=i*Math.PI/4, [x1,y1]=p(a,s*0.45), [x2,y2]=p(a,s*0.75);
-      line(x1,y1,x2,y2);
-    }
-  } else if (cls === 'Druid') {
-    // Bear: circle head + 2 ear bumps + wreath lines
-    doc.circle(cx, cy-s*0.1, s*0.45, 'D');
-    doc.circle(cx-s*0.35, cy-s*0.48, s*0.15, 'D');
-    doc.circle(cx+s*0.35, cy-s*0.48, s*0.15, 'D');
-    // wreath
-    for (let i=-3;i<=3;i++) { const a=i*0.35; line(cx+Math.cos(a)*s*0.65,cy+Math.sin(a)*s*0.65+s*0.1,cx+Math.cos(a)*s*0.55,cy+Math.sin(a)*s*0.45+s*0.1); }
-  } else if (cls === 'Paladin') {
-    // Winged shield: pentagon
-    const pts = [[0,-s*0.7],[s*0.55,-s*0.25],[s*0.55,s*0.2],[0,s*0.7],[-s*0.55,s*0.2],[-s*0.55,-s*0.25]];
-    for (let i=0;i<pts.length;i++) { const [x1,y1]=pts[i],[x2,y2]=pts[(i+1)%pts.length]; line(cx+x1,cy+y1,cx+x2,cy+y2); }
-    // star
-    line(cx,cy-s*0.25,cx,cy+s*0.25); line(cx-s*0.22,cy,cx+s*0.22,cy);
-  } else if (cls === 'Ranger') {
-    // Antler: branching lines
-    line(cx,cy+s*0.6,cx,cy-s*0.2);
-    line(cx,cy-s*0.2,cx-s*0.4,cy-s*0.7); line(cx,cy-s*0.2,cx+s*0.4,cy-s*0.7);
-    line(cx-s*0.4,cy-s*0.7,cx-s*0.55,cy-s*0.4); line(cx+s*0.4,cy-s*0.7,cx+s*0.55,cy-s*0.4);
-    line(cx-s*0.15,cy+s*0.05,cx-s*0.45,cy-s*0.25); line(cx+s*0.15,cy+s*0.05,cx+s*0.45,cy-s*0.25);
-  } else if (cls === 'Sorcerer') {
-    // Hand with 5 rays (fingers)
-    for (let i=0;i<5;i++) { const a=-Math.PI/2+(i-2)*0.35; line(cx,cy,cx+Math.cos(a)*s*0.7,cy+Math.sin(a)*s*0.7); }
-    // sparkles
-    const sp = [[cx+s*0.5,cy-s*0.5],[cx-s*0.5,cy-s*0.3]];
-    sp.forEach(([sx,sy])=>{ line(sx-0.04,sy,sx+0.04,sy); line(sx,sy-0.04,sx,sy+0.04); });
-  } else if (cls === 'Warlock') {
-    // Open book with eye
-    doc.rect(cx-s*0.55, cy-s*0.35, s*1.1, s*0.7, 'D');
-    line(cx,cy-s*0.35,cx,cy+s*0.35);
-    // Eye on left page
-    doc.ellipse(cx-s*0.25, cy, s*0.2, s*0.12, 'D');
-    doc.circle(cx-s*0.25, cy, s*0.06, 'F');
-  } else if (cls === 'Wizard') {
-    // Book + sparkle
-    doc.rect(cx-s*0.45, cy-s*0.38, s*0.9, s*0.75, 'D');
-    line(cx,cy-s*0.38,cx,cy+s*0.37);
-    // Star above
-    for (let i=0;i<4;i++) { const a=i*Math.PI/4; line(cx+Math.cos(a)*s*0.55,cy-s*0.55+Math.sin(a)*s*0.15,cx+Math.cos(a+Math.PI)*s*0.55,cy-s*0.55+Math.sin(a+Math.PI)*s*0.15); }
-  } else if (cls === 'Barbarian') {
-    // Axe: triangle head + handle
-    line(cx-s*0.45,cy-s*0.5,cx+s*0.45,cy-s*0.5); line(cx+s*0.45,cy-s*0.5,cx,cy+s*0.1); line(cx,cy+s*0.1,cx-s*0.45,cy-s*0.5);
-    line(cx,cy+s*0.1,cx,cy+s*0.7);
-  } else if (cls === 'Fighter') {
-    // Crossed swords
-    line(cx-s*0.55,cy-s*0.6,cx+s*0.55,cy+s*0.6); line(cx+s*0.55,cy-s*0.6,cx-s*0.55,cy+s*0.6);
-    // guards
-    line(cx-s*0.2,cy-s*0.12,cx+s*0.2,cy-s*0.12); line(cx-s*0.2,cy+s*0.12,cx+s*0.2,cy+s*0.12);
-  } else if (cls === 'Mechanist') {
-    // Gear: circle + 8 small rects
-    doc.circle(cx,cy,s*0.35,'D');
-    for (let i=0;i<8;i++){ const a=i*Math.PI/4,[gx,gy]=p(a,s*0.52); doc.rect(gx-0.035,gy-0.045,0.07,0.09,'D'); }
-  } else if (cls === 'Monk') {
-    // Concentric circles (focus)
-    doc.circle(cx,cy,s*0.55,'D'); doc.circle(cx,cy,s*0.35,'D'); doc.circle(cx,cy,s*0.15,'D');
-  } else if (cls === 'Rogue') {
-    // Dagger: thin triangle + guard
-    line(cx,cy-s*0.7,cx-s*0.15,cy+s*0.2); line(cx,cy-s*0.7,cx+s*0.15,cy+s*0.2); line(cx-s*0.15,cy+s*0.2,cx+s*0.15,cy+s*0.2);
-    line(cx-s*0.3,cy+s*0.2,cx+s*0.3,cy+s*0.2); line(cx,cy+s*0.2,cx,cy+s*0.65);
-  } else if (cls === 'Theurge') {
-    // Flame: teardrop
-    line(cx,cy-s*0.7,cx-s*0.3,cy+s*0.1); line(cx-s*0.3,cy+s*0.1,cx,cy+s*0.45); line(cx,cy+s*0.45,cx+s*0.3,cy+s*0.1); line(cx+s*0.3,cy+s*0.1,cx,cy-s*0.7);
-  } else if (cls === 'Vanguard') {
-    // Tower shield
-    line(cx-s*0.42,cy-s*0.6,cx+s*0.42,cy-s*0.6); line(cx+s*0.42,cy-s*0.6,cx+s*0.42,cy+s*0.15); line(cx+s*0.42,cy+s*0.15,cx,cy+s*0.65); line(cx,cy+s*0.65,cx-s*0.42,cy+s*0.15); line(cx-s*0.42,cy+s*0.15,cx-s*0.42,cy-s*0.6);
-    line(cx,cy-s*0.6,cx,cy+s*0.55); line(cx-s*0.42,cy,cx+s*0.42,cy);
-  } else if (cls === 'Witch') {
-    // Crescent moon
-    doc.circle(cx,cy,s*0.5,'D');
-    doc.setFillColor(getBackColor()); doc.circle(cx+s*0.22,cy-s*0.1,s*0.42,'F');
-    doc.setDrawColor(255,255,255); doc.circle(cx+s*0.22,cy-s*0.1,s*0.42,'D');
-  } else {
-    // Default: 4-pointed star
-    line(cx,cy-s*0.7,cx,cy+s*0.7); line(cx-s*0.7,cy,cx+s*0.7,cy);
-    line(cx-s*0.45,cy-s*0.45,cx+s*0.45,cy+s*0.45); line(cx+s*0.45,cy-s*0.45,cx-s*0.45,cy+s*0.45);
-  }
+function classIconPath(cls){
+  return CLASS_ICON_PATHS[cls] || CLASS_ICON_PATHS.Wizard;
 }
-let _backFillColor = [100,60,150];
-function getBackColor(){ return _backFillColor; }
 
-// ── Ornate border frame ────────────────────────────────────────
-function drawOrnateFrame(doc, x, y, w, h) {
-  doc.setDrawColor(255,255,255); doc.setLineWidth(0.009);
-  // Outer border
-  const o1=0.08; doc.rect(x+o1,y+o1,w-o1*2,h-o1*2,'D');
-  // Inner border
-  const o2=0.16; doc.rect(x+o2,y+o2,w-o2*2,h-o2*2,'D');
-
-  // Corner diamonds (small rotated squares)
-  const dSize=0.045;
-  [[x+o2,y+o2],[x+w-o2,y+o2],[x+o2,y+h-o2],[x+w-o2,y+h-o2]].forEach(([dx,dy])=>{
-    doc.line(dx,dy-dSize,dx+dSize,dy); doc.line(dx+dSize,dy,dx,dy+dSize);
-    doc.line(dx,dy+dSize,dx-dSize,dy); doc.line(dx-dSize,dy,dx,dy-dSize);
-  });
-  // Mid-edge diamonds
-  const dS2=0.038;
-  [[x+w/2,y+o2],[x+w/2,y+h-o2],[x+o2,y+h/2],[x+w-o2,y+h/2]].forEach(([dx,dy])=>{
-    doc.line(dx,dy-dS2,dx+dS2,dy); doc.line(dx+dS2,dy,dx,dy+dS2);
-    doc.line(dx,dy+dS2,dx-dS2,dy); doc.line(dx-dS2,dy,dx,dy-dS2);
-  });
+function drawClassEmblem(doc,cls,cx,cy,radius){
+  const scale=radius/12;
+  doc.saveGraphicsState();
+  doc.setLineCap('round'); doc.setLineJoin('round'); doc.setLineWidth(scale*1.6);
+  const commands=classIconPath(cls).match(/[MLCZ][^MLCZ]*/g);
+  doc.path(commands.map(command=>({
+    op:command[0]==='Z'?'h':command[0].toLowerCase(),
+    c:command.length===1?[]:command.slice(1).split(' ').map((value,index)=>(index%2?cy:cx)+(Number(value)-12)*scale)
+  }))).stroke();
+  doc.restoreGraphicsState();
 }
 
 // ── Card FRONT (spell info, Image 2 style) ─────────────────────
@@ -2572,8 +2480,82 @@ function downloadBlob(blob, fileName) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-function drawCardFront(doc, spell, x, y, w, h, opts) {
-  const pad = 0.1;
+const CARD_POINTS={title:12,subtitle:7,label:7,value:8,small:8,medium:9,large:10};
+const CARD_HEADER={title:0.225,subtitle:0.355,divider:0.415,row:0.29,label:0.53,value:0.665,bottom:0.995,body:1.05};
+
+function planSpellCards(spells, opts) {
+  if (!window.jspdf || !spells.length) return [];
+  const doc=new window.jspdf.jsPDF({unit:'in'});
+  const {w,h,fontSize}=opts;
+  const {small,medium,large,value:statSize}=CARD_POINTS;
+  const sizes={small:[small],medium:[medium],large:[large]}[fontSize] || [large,medium,small];
+  const statWidth=w/2-0.14;
+  const top=CARD_HEADER.body;
+  function fit(spell,stats,blocks,size,allowSplit){
+    const leading=size/72*1.35;
+    const parts=[];
+    let cursor;
+    function startPart(){
+      cursor=top;
+      parts.push({spell,stats,statSize,size,top,leading,lines:[],part:parts.length+1});
+    }
+    startPart();
+    for(const [text,style] of blocks){
+      pdfFont(doc,opts,style); doc.setFontSize(size);
+      const wrapped=doc.splitTextToSize(text.replace(/\u2212/g,'-'),w-0.22);
+      if(wrapped.length>1 && cursor+leading*2>h-0.08 && cursor>top){
+        if(!allowSplit) return null;
+        startPart();
+      }
+      for(const line of wrapped){
+        if(cursor+leading>h-0.08){
+          if(!allowSplit) return null;
+          startPart();
+        }
+        parts[parts.length-1].lines.push({text:line,style,baseline:cursor+size/72});
+        cursor+=leading;
+      }
+      cursor+=leading*0.25;
+    }
+    return parts.map(card=>({...card,total:parts.length}));
+  }
+  return spells.flatMap(spell=>{
+    const extra=[];
+    const components=spell.components||'';
+    const material=components.match(/\((.*)\)/s);
+    const stats=[['Casting time',spell.castingTime],['Range',spell.range],
+      ['Components',components.replace(/\(.*\)/s,'').trim()],['Duration',spell.duration]];
+    pdfFont(doc,opts,'bold'); doc.setFontSize(statSize);
+    for(const stat of stats){
+      stat[1]=stat[1]||'\u2014';
+      if(doc.getTextWidth(stat[1])>statWidth){
+        extra.push(stat.join(': '));
+        stat[1]='See text';
+      }
+    }
+    if(material) extra.push('Materials: '+material[1]);
+    const blocks=extra.map(text=>[text,'italic']);
+    const paragraphs=(spell.description||'').split('\n').map(text=>text.trim()).filter(Boolean);
+    paragraphs.forEach((text,index)=>{
+      if(opts.layout==='compact' && index>0) return;
+      const flavor=index===0 && (text.match(/[.!?](?:\s|$)/g)||[]).length<=1;
+      blocks.push([text,text.startsWith('At Higher Circles')?'bold':flavor?'italic':'normal']);
+    });
+    for(const size of sizes){
+      const cards=fit(spell,stats,blocks,size,size===sizes[sizes.length-1]);
+      if(cards) return cards;
+    }
+  });
+}
+
+function cardSubtitle({spell,part,total}){
+  const level=spell.level===0?'Cantrip':'Level '+spell.level;
+  return [level,spell.school,total>1?part+' of '+total:null].filter(Boolean).join(' \u00b7 ');
+}
+
+function drawCardFront(doc, card, x, y, w, h, opts) {
+  const {spell,stats,statSize,size,top,lines,leading}=card;
+  const pad=0.1;
   const seed = hashStrNum(spell.name||'x');
 
   // Deterministic torn-edge perturbation
@@ -2608,199 +2590,64 @@ function drawCardFront(doc, spell, x, y, w, h, opts) {
   doc.text(spell.level===0?'C':String(spell.level),sealCX,sealCY+sealR*0.22,{align:'center'});
 
   // 4. Spell name
-  const titleSize=opts.fontSize==='small'?8:opts.fontSize==='large'?11:opts.fontSize==='medium'?9.5:(w<2.6?8.5:w<3.1?9.5:11);
+  const header=CARD_HEADER, titleSize=CARD_POINTS.title;
   pdfFont(doc,opts,'bold','title'); doc.setFontSize(titleSize); doc.setTextColor(22,15,8);
-  const nameLines=doc.splitTextToSize(spell.name,w-pad*2-(sealR*2+0.08));
-  doc.text(nameLines[0]||spell.name,x+pad,y+0.195);
-
-  // 5. School · level subtitle
-  const CIRC_WORDS=['Cantrip','1st','2nd','3rd','4th','5th','6th','7th','8th','9th'];
-  const circStr=spell.level===0?'cantrip':(CIRC_WORDS[spell.level]||'')+' level';
-  const subtitle=circStr+(spell.school?' '+(spell.school||'').toLowerCase():'');
-  pdfFont(doc,opts,'italic'); doc.setFontSize(5.5); doc.setTextColor(90,65,35);
-  doc.text(subtitle,x+w/2,y+0.285,{align:'center'});
-
-  // 6. Top scroll divider
-  const div1Y=y+0.335;
-  drawScrollDivider(doc,x+pad,x+w-pad,div1Y);
-
-  // 7. 2×2 Stats grid (open — no boxes, just lines)
-  const gridTop=y+0.375;
+  const titleWidth=w-pad*2-sealR*2-0.08;
+  doc.setFontSize(titleSize*Math.min(1,titleWidth/doc.getTextWidth(spell.name)));
+  doc.text(spell.name,x+pad,y+header.title);
+  pdfFont(doc,opts,'italic'); doc.setFontSize(CARD_POINTS.subtitle); doc.setTextColor(90,65,35);
+  const subtitle=cardSubtitle(card);
+  doc.setFontSize(CARD_POINTS.subtitle*Math.min(1,titleWidth/doc.getTextWidth(subtitle)));
+  doc.text(subtitle,x+pad,y+header.subtitle);
+  drawScrollDivider(doc,x+pad,x+w-pad,y+header.divider);
   const midX=x+w/2;
-  const rowH=w<2.6?0.185:0.20;
   doc.setDrawColor(110,80,40); doc.setLineWidth(0.004);
-  doc.line(midX,gridTop+0.01,midX,gridTop+rowH*2-0.01);
-  doc.line(x+pad+0.03,gridTop+rowH,x+w-pad-0.03,gridTop+rowH);
-
-  const stats=[
-    {label:'Casting time',val:spell.castingTime,col:0,row:0},
-    {label:'Range',       val:spell.range,       col:1,row:0},
-    {label:'Components',  val:(spell.components||'').replace(/\([^)]+\)/,'').trim(),col:0,row:1},
-    {label:'Duration',    val:spell.duration,    col:1,row:1},
-  ];
-  stats.forEach(({label,val,col,row})=>{
-    const cx2=col===0?(x+pad+(midX-x-pad)/2):(midX+(x+w-pad-midX)/2);
-    const ty=gridTop+row*rowH;
-    pdfFont(doc,opts,'italic'); doc.setFontSize(4.8); doc.setTextColor(105,75,40);
-    doc.text(label,cx2,ty+0.09,{align:'center'});
-    const valStr=doc.splitTextToSize(val||'\u2014',midX-x-pad-0.05)[0];
-    pdfFont(doc,opts,'bold'); doc.setFontSize(w<2.6?5.8:6.5); doc.setTextColor(22,15,8);
-    doc.text(valStr,cx2,ty+rowH*0.76,{align:'center'});
+  doc.line(midX,y+header.divider+0.03,midX,y+header.bottom-0.03);
+  doc.line(x+pad,y+header.divider+header.row,x+w-pad,y+header.divider+header.row);
+  stats.forEach(([label,value],index)=>{
+    const center=x+pad+(index%2+0.5)*(w-2*pad)/2;
+    const rowY=y+Math.floor(index/2)*header.row;
+    pdfFont(doc,opts,'italic'); doc.setFontSize(CARD_POINTS.label); doc.setTextColor(105,75,40);
+    doc.text(label,center,rowY+header.label,{align:'center'});
+    pdfFont(doc,opts,'bold'); doc.setFontSize(statSize); doc.setTextColor(22,15,8);
+    doc.text(value,center,rowY+header.value,{align:'center'});
   });
-
-  // 8. Bottom scroll divider
-  const div2Y=gridTop+rowH*2+0.02;
-  drawScrollDivider(doc,x+pad,x+w-pad,div2Y);
-
-  // 9. Description
-  const descSize=opts.fontSize==='small'?6:opts.fontSize==='large'?8:opts.fontSize==='medium'?7:(w<2.6?6.2:w<3.1?7:8);
-  pdfFont(doc,opts,'normal'); doc.setFontSize(descSize); doc.setTextColor(30,22,12);
-  const dLh=descSize/72*1.35;
-
-  // Material component extraction
-  const compStr=spell.components||'';
-  const hasMaterial=compStr.includes('M');
-  const materialMatch=compStr.match(/\(([^)]+)\)/);
-  const materialText=materialMatch?materialMatch[1]:null;
-
-  const footerH=hasMaterial&&materialText?0.22:0.05;
-  const descTop=div2Y+0.055;
-  const descBot=y+h-footerH-0.05;
-  const maxLines=Math.max(1,Math.floor((descBot-descTop)/dLh));
-
-  // Faint class emblem watermark
-  try{
-    const wmCX=x+w/2,wmCY=(descTop+descBot)/2;
-    const wmR=Math.min((descBot-descTop)*0.38,w*0.3);
-    if(doc.setGState){
-      doc.setGState(new doc.GState({opacity:0.04}));
-      doc.setDrawColor(90,65,35); doc.setFillColor(90,65,35);
-      _backFillColor=[241,231,205];
-      doc.setLineWidth(0.01);
-      drawClassEmblem(doc,(spell.classes||[''])[0],wmCX,wmCY,wmR);
-      doc.setGState(new doc.GState({opacity:1}));
-    }
-  }catch(e){}
-
-  // Parse + render description paragraphs matching spell-list layout
-  const allParas=(spell.description||'').split('\n').filter(p=>p.trim());
-  const parasToRender=opts.layout==='compact'?allParas.slice(0,1):allParas;
-  let curY=descTop;
-  let flavorDone=false;
-  const textW=w-pad*2;
-
-  for(let pi=0;pi<parasToRender.length&&curY<descBot-dLh*0.5;pi++){
-    const p=parasToRender[pi].trim();
-    if(!p) continue;
-
-    // At Higher Circles section
-    if(p.startsWith('At Higher Circles')){
-      if(curY+dLh<descBot){
-        doc.setDrawColor(160,135,90); doc.setLineWidth(0.003);
-        doc.line(x+pad,curY+0.01,x+w-pad,curY+0.01);
-        curY+=0.055;
-      }
-      const hlBody=p.replace(/^At Higher Circles\.?\s*/,'');
-      pdfFont(doc,opts,'bolditalic'); doc.setFontSize(descSize); doc.setTextColor(90,65,35);
-      const labelW=doc.getTextWidth('At Higher Circles. ');
-      if(curY<descBot){ doc.text('At Higher Circles. ',x+pad,curY+descSize/72*0.85); }
-      pdfFont(doc,opts,'normal'); doc.setTextColor(30,22,12);
-      const hlLines=doc.splitTextToSize(hlBody,textW-labelW);
-      if(hlLines[0]&&curY<descBot) doc.text(hlLines[0],x+pad+labelW,curY+descSize/72*0.85);
-      curY+=dLh;
-      for(let j=1;j<hlLines.length&&curY<descBot;j++){ doc.text(hlLines[j],x+pad,curY+descSize/72*0.85); curY+=dLh; }
-      continue;
-    }
-
-    // Bullet point
-    if(p.startsWith('\u2022 ')||p.startsWith('• ')){
-      const btext=p.slice(2);
-      pdfFont(doc,opts,'normal'); doc.setFontSize(descSize); doc.setTextColor(90,65,35);
-      const diamond='\u25c6 ';
-      const dw=doc.getTextWidth(diamond);
-      if(curY<descBot) doc.text(diamond,x+pad,curY+descSize/72*0.85);
-      doc.setTextColor(30,22,12);
-      const bLines=doc.splitTextToSize(btext,textW-dw);
-      if(bLines[0]&&curY<descBot) doc.text(bLines[0],x+pad+dw,curY+descSize/72*0.85);
-      curY+=dLh;
-      for(let j=1;j<bLines.length&&curY<descBot;j++){ doc.text(bLines[j],x+pad+dw,curY+descSize/72*0.85); curY+=dLh; }
-      continue;
-    }
-
-    // Flavor text (first para, ≤1 sentence)
-    const sentCnt=(p.match(/[.!?](?:\s|$)/g)||[]).length;
-    if(!flavorDone&&pi===0&&sentCnt<=1){
-      flavorDone=true;
-      pdfFont(doc,opts,'italic'); doc.setFontSize(descSize); doc.setTextColor(90,65,35);
-      const fLines=doc.splitTextToSize(p,textW);
-      for(let j=0;j<fLines.length&&curY<descBot;j++){ doc.text(fLines[j],x+pad,curY+descSize/72*0.85); curY+=dLh; }
-      curY+=dLh*0.25;
-      continue;
-    }
-
-    // Normal body paragraph
-    pdfFont(doc,opts,'normal'); doc.setFontSize(descSize); doc.setTextColor(30,22,12);
-    const pLines=doc.splitTextToSize(p,textW);
-    for(let j=0;j<pLines.length&&curY<descBot;j++){ doc.text(pLines[j],x+pad,curY+descSize/72*0.85); curY+=dLh; }
-    curY+=dLh*0.15;
+  drawScrollDivider(doc,x+pad,x+w-pad,y+header.bottom);
+  doc.saveGraphicsState();
+  doc.setDrawColor(231,220,192);
+  drawClassEmblem(doc,spell.classes?.[0]||'Wizard',midX,y+(top+h)/2,Math.min((h-top)*0.36,w*0.3));
+  doc.restoreGraphicsState();
+  doc.setFontSize(size);
+  for(const line of lines){
+    pdfFont(doc,opts,line.style);
+    doc.setTextColor(...(line.style==='normal'?[30,22,12]:[90,65,35]));
+    doc.text(line.text,x+pad,y+line.baseline);
   }
-
-  // Overflow ellipsis
-  if(curY>=descBot&&parasToRender.length>0){
-    pdfFont(doc,opts,'normal'); doc.setFontSize(descSize); doc.setTextColor(100,80,50);
-    doc.text('\u2026',x+pad,descBot-dLh*0.2+descSize/72*0.85);
-  }
-
   if(opts.layout==='notes'){
-    const notesTop=curY+0.04;
     doc.setDrawColor(200,185,160); doc.setLineWidth(0.003);
-    for(let ny=notesTop;ny+dLh*1.2<descBot;ny+=dLh*1.5) doc.line(x+pad,ny,x+w-pad,ny);
-  }
-
-  if(hasMaterial&&materialText){
-    doc.setDrawColor(190,175,150); doc.setLineWidth(0.004);
-    doc.line(x+pad,y+h-footerH+0.01,x+w-pad,y+h-footerH+0.01);
-    pdfFont(doc,opts,'italic'); doc.setFontSize(5); doc.setTextColor(100,75,45);
-    doc.text('\u2697 '+materialText,x+pad+0.02,y+h-0.06);
+    const last=lines.length?lines[lines.length-1].baseline:top;
+    for(let offset=last+leading*1.5;offset<h-0.08;offset+=leading*1.5) doc.line(x+pad,y+offset,x+w-pad,y+offset);
   }
 }
 
 // ── Card BACK (decorative class design, Image 1 style) ─────────
 function drawCardBack(doc, cls, x, y, w, h) {
-  const color = CLASS_COLORS_PDF[cls] || [120,90,40];
-  _backFillColor = color;
-
-  // Shadow
-  doc.setFillColor(180,180,180);
-  doc.rect(x+0.012, y+0.012, w, h, 'F');
-
-  // Solid colored background
-  doc.setFillColor(...color);
-  doc.roundedRect(x, y, w, h, 0.06, 0.06, 'F');
-
-  // Border frame
-  doc.setDrawColor(255,255,255);
-  drawOrnateFrame(doc, x, y, w, h);
-
-  // "SPELL CARD" at top
-  doc.setFont('helvetica','bold'); doc.setFontSize(5);
-  doc.setTextColor(255,255,255);
-  doc.text('SPELL CARD', x+w/2, y+0.27, {align:'center', charSpace:1.5});
-
-  // Central emblem
-  const cx=x+w/2, cy=y+h*0.46, r=Math.min(w,h)*0.22;
-  doc.setDrawColor(255,255,255); doc.setFillColor(...color);
-  doc.setLineWidth(0.008);
-  drawClassEmblem(doc, cls, cx, cy, r);
-
-  // Class name at bottom
-  doc.setFont('helvetica','bold'); doc.setFontSize(8);
-  doc.setTextColor(255,255,255);
-  doc.text(cls.toUpperCase(), x+w/2, y+h-0.22, {align:'center', charSpace:2});
+  const center=x+w/2, middle=y+h/2, radius=Math.min(w,h)*0.29;
+  doc.setFillColor(...(CLASS_COLORS_PDF[cls]||[120,90,40]));
+  doc.roundedRect(x,y,w,h,0.06,0.06,'F');
+  doc.setDrawColor(255,255,255); doc.setLineWidth(0.008);
+  doc.roundedRect(x+0.1,y+0.1,w-0.2,h-0.2,0.05,0.05,'D');
+  doc.circle(center,middle,radius,'D');
+  drawClassEmblem(doc,cls,center,middle,radius*0.62);
+  doc.setFont('helvetica','bold'); doc.setTextColor(255,255,255);
+  doc.setFontSize(6); doc.text('S P E L L   C A R D',center,y+0.29,{align:'center'});
+  const name=cls.toUpperCase().split('').join(' ');
+  doc.setFontSize(9); doc.setFontSize(9*Math.min(1,(w-0.35)/doc.getTextWidth(name)));
+  doc.text(name,center,y+h-0.22,{align:'center'});
 }
 
 // ── PDF Generation ─────────────────────────────────────────────
-async function generatePDF(spells, rawOpts) {
+async function generatePDF(cards, rawOpts) {
   if (!window.jspdf) { alert('PDF library not loaded. Please check your connection and reload.'); return null; }
   const { jsPDF } = window.jspdf;
   let opts = rawOpts;
@@ -2814,29 +2661,29 @@ async function generatePDF(spells, rawOpts) {
     } catch (e) { /* fall back to Times titles */ }
   }
 
-  const totalPages = Math.ceil(spells.length/perPage);
+  const totalPages = Math.ceil(cards.length/perPage);
 
   for (let pg=0; pg<totalPages; pg++) {
     if (pg>0) doc.addPage();
-    const pageSpells = spells.slice(pg*perPage, (pg+1)*perPage);
+    const pageCards = cards.slice(pg*perPage, (pg+1)*perPage);
 
     // Front page
-    pageSpells.forEach((spell,pos)=>{
+    pageCards.forEach((card,pos)=>{
       const col=pos%cols, row=Math.floor(pos/cols);
       const x=startX+col*opts.w, y=startY+row*opts.h;
-      drawCardFront(doc, spell, x, y, opts.w, opts.h, opts);
+      drawCardFront(doc, card, x, y, opts.w, opts.h, opts);
       if (opts.cropMarks) drawCropMarks(doc, x, y, opts.w, opts.h);
     });
 
     // Back page (if double-sided)
     if (opts.doubleSided) {
       doc.addPage();
-      pageSpells.forEach((spell,pos)=>{
+      pageCards.forEach(({spell},pos)=>{
         const col=pos%cols, row=Math.floor(pos/cols);
         // Mirror columns for back-side alignment (flip on long edge)
         const mirrorCol = cols - 1 - col;
         const x=startX+mirrorCol*opts.w, y=startY+row*opts.h;
-        const backCls = opts.backClass==='auto' ? ((spell.classes||['Wizard'])[0]) : opts.backClass;
+        const backCls = opts.backClass==='auto' ? (spell.classes?.[0]||'Wizard') : opts.backClass;
         drawCardBack(doc, backCls, x, y, opts.w, opts.h);
         if (opts.cropMarks) drawCropMarks(doc, x, y, opts.w, opts.h);
       });
@@ -2848,16 +2695,9 @@ async function generatePDF(spells, rawOpts) {
 
 // ── Live preview card (HTML/React) ─────────────────────────────
 // Scroll divider element for card preview
-function scrollDividerEl(){
-  return React.createElement('div',{style:{display:'flex',alignItems:'center',gap:'4px',margin:'2px 0',flexShrink:0}},
-    React.createElement('div',{style:{flex:1,height:'0.5px',background:'#9a7040'}}),
-    React.createElement('div',{style:{width:'5px',height:'5px',borderRadius:'50%',background:'#9a7040',flexShrink:0}}),
-    React.createElement('div',{style:{flex:1,height:'0.5px',background:'#9a7040'}})
-  );
-}
-
-function CardPreview({spell,opts}){
-  if(!spell) return React.createElement('div',{style:{color:'var(--text3)',fontSize:'13px',textAlign:'center',padding:'20px'}},'No spell selected');
+function CardPreview({card,opts}){
+  if(!card) return null;
+  const {spell,stats,size,statSize,lines,leading,top}=card;
   const PX=90;
   const cw=opts.w*PX, ch=opts.h*PX;
   const seed=hashStrNum(spell.name||'x');
@@ -2871,118 +2711,50 @@ function CardPreview({spell,opts}){
   for(let i=1;i<=n;i++) pts.push([cw-m-(i/n)*(cw-2*m),ch-m+tr(2*n+i)*amp]);
   for(let i=1;i<n;i++) pts.push([m+tr(3*n+i)*amp,ch-m-(i/n)*(ch-2*m)]);
   const poly=pts.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ');
-  const clipId='tc'+(seed%99999);
 
-  const titleFs=Math.round((opts.fontSize==='small'?8:opts.fontSize==='large'?11:opts.fontSize==='medium'?9.5:opts.w<2.6?8.5:opts.w<3.1?9.5:11)*1.2);
-  const descFs=Math.round((opts.fontSize==='small'?6:opts.fontSize==='large'?8:opts.fontSize==='medium'?7:opts.w<2.6?6.2:opts.w<3.1?7:8)*1.25);
-  const fontCss=CARD_FONT_CSS[opts.font]||CARD_FONT_CSS.valiant;
-  const sealR=Math.round(cw*0.085);
-  const compStr=spell.components||'';
-  const hasMat=compStr.includes('M');
-  const matMatch=compStr.match(/\(([^)]+)\)/);
-  const matText=matMatch?matMatch[1]:null;
-  const CIRC=['Cantrip','1st','2nd','3rd','4th','5th','6th','7th','8th','9th'];
-  const circStr=spell.level===0?'cantrip':(CIRC[spell.level]||'')+' level';
-  const subtitle=circStr+(spell.school?' '+(spell.school||'').toLowerCase():'');
-  const allDescParas=(spell.description||'').split('\n').filter(p=>p.trim());
-  const descParas=opts.layout==='compact'?allDescParas.slice(0,1):allDescParas;
-  let previewFlavorDone=false;
-  const descElements=descParas.map((p,pi)=>{
-    const trimmed=p.trim();
-    if(trimmed.startsWith('At Higher Circles')){
-      const body=trimmed.replace(/^At Higher Circles\.?\s*/,'');
-      return React.createElement('div',{key:'h'+pi,style:{fontSize:descFs+'px',lineHeight:'1.3',marginTop:'3px',paddingTop:'3px',borderTop:'0.5px solid #c8b490',color:'#1e1508'}},
-        React.createElement('span',{style:{fontWeight:700,fontStyle:'italic',color:'#5a3f18'}},'At Higher Circles. '),body);
-    }
-    if(trimmed.startsWith('\u2022 ')||trimmed.startsWith('• ')){
-      return React.createElement('div',{key:'b'+pi,style:{fontSize:descFs+'px',lineHeight:'1.3',display:'flex',gap:'3px',color:'#1e1508',marginBottom:'1px'}},
-        React.createElement('span',{style:{color:'#9a7040',flexShrink:0}},'\u25c6'),
-        React.createElement('span',null,trimmed.slice(2)));
-    }
-    const sentCnt=(trimmed.match(/[.!?](?:\s|$)/g)||[]).length;
-    if(!previewFlavorDone&&pi===0&&sentCnt<=1){
-      previewFlavorDone=true;
-      return React.createElement('div',{key:'f'+pi,style:{fontSize:descFs+'px',fontStyle:'italic',color:'#7a5a28',lineHeight:'1.3',marginBottom:'2px'}},trimmed);
-    }
-    return React.createElement('div',{key:'p'+pi,style:{fontSize:descFs+'px',color:'#1e1508',lineHeight:'1.3',marginBottom:'1px'}},trimmed);
-  });
 
-  return React.createElement('div',{style:{position:'relative',width:cw+'px',height:ch+'px',flexShrink:0}},
-    // SVG: dark backing + torn parchment fill
-    React.createElement('svg',{
-      style:{position:'absolute',inset:0,overflow:'visible',zIndex:0,pointerEvents:'none'},
-      width:cw,height:ch
-    },
-      React.createElement('defs',null,
-        React.createElement('clipPath',{id:clipId},
-          React.createElement('polygon',{points:poly})
-        )
-      ),
-      React.createElement('rect',{x:-5,y:-5,width:cw+10,height:ch+10,rx:10,fill:'#120e0a'}),
-      React.createElement('polygon',{points:poly,fill:'#f1e7cd'})
-    ),
-    // Content layer (clipped to torn shape)
-    React.createElement('div',{style:{
-      position:'absolute',inset:0,
-      clipPath:'url(#'+clipId+')',
-      padding:'7px 8px 5px',
-      display:'flex',flexDirection:'column',
-      fontFamily:fontCss.body,
-      boxSizing:'border-box',
-    }},
-      // Title + wax seal
-      React.createElement('div',{style:{position:'relative',marginBottom:'2px',paddingRight:(sealR*2+4)+'px'}},
-        React.createElement('div',{style:{fontFamily:fontCss.title,fontSize:titleFs+'px',fontWeight:700,color:'#160f06',lineHeight:1.15,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},spell.name),
-        React.createElement('div',{style:{
-          position:'absolute',top:0,right:0,
-          width:(sealR*2)+'px',height:(sealR*2)+'px',
-          borderRadius:'50%',
-          background:'radial-gradient(circle at 38% 35%, #c04040, #6e1818)',
-          boxShadow:'0 1px 4px rgba(0,0,0,0.45)',
-          border:'1px solid #9e2828',
-          display:'flex',alignItems:'center',justifyContent:'center',
-          color:'#fff5eb',fontWeight:700,fontSize:Math.round(sealR*0.78)+'px',
-          fontFamily:'Arial,sans-serif',
-        }},spell.level===0?'C':String(spell.level))
-      ),
-      // Subtitle
-      React.createElement('div',{style:{fontSize:'7px',textAlign:'center',color:'#5a3f18',fontStyle:'italic',marginBottom:'2px'}},subtitle),
-      // Divider 1
-      scrollDividerEl(),
-      // Stats 2×2 grid
-      React.createElement('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',marginBottom:'1px'}},
-        ...[ ['Casting time',spell.castingTime],['Range',spell.range],
-             ['Components',compStr.replace(/\([^)]+\)/,'').trim()],['Duration',spell.duration]
-        ].map(([lbl,val],idx)=>
-          React.createElement('div',{key:lbl,style:{
-            padding:'2px 4px',textAlign:'center',
-            borderRight:idx%2===0?'0.5px solid #9a7040':'none',
-            borderBottom:idx<2?'0.5px solid #9a7040':'none',
-          }},
-            React.createElement('div',{style:{fontSize:'6px',fontStyle:'italic',color:'#7a5a28',marginBottom:'1px'}},lbl),
-            React.createElement('div',{style:{fontSize:'8px',fontWeight:700,color:'#160f06',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},val||'\u2014')
-          )
-        )
-      ),
-      // Divider 2
-      scrollDividerEl(),
-      // Description (parsed paragraphs)
-      React.createElement('div',{style:{flex:1,overflow:'hidden'}}, ...descElements),
-      // Materials footer
-      hasMat&&matText&&React.createElement('div',{style:{borderTop:'0.5px solid #c8b490',paddingTop:'2px',fontSize:'7px',color:'#7a5a28',fontStyle:'italic',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',marginTop:'2px'}},'\u2697 '+matText)
-    )
-  );
+  const fonts=CARD_FONT_CSS[opts.font];
+  const header=CARD_HEADER, point=PX/72;
+  const titleSize=CARD_POINTS.title*point;
+  const subtitle=cardSubtitle(card);
+  const label=(text,left,baseline,fontSize,style={},key=text)=>React.createElement('text',{
+    key,x:left*PX,y:baseline*PX,fontSize,fontFamily:fonts.body,fill:'#241a10',...style},text);
+  const divider=offset=>React.createElement('line',{key:offset,x1:9,x2:cw-9,y1:offset*PX,y2:offset*PX,stroke:'#997648',strokeWidth:0.6});
+  const notes=[];
+  if(opts.layout==='notes'){
+    const last=lines.length?lines[lines.length-1].baseline:top;
+    for(let offset=last+leading*1.5;offset<opts.h-0.08;offset+=leading*1.5) notes.push(divider(offset));
+  }
+  return React.createElement('svg',{width:cw,height:ch,style:{background:'#17100a',borderRadius:'6px'}},
+    React.createElement('polygon',{points:poly,fill:'#f1e7cd'}),
+    React.createElement('path',{d:classIconPath(spell.classes?.[0]),transform:'translate('+cw/2+' '+(top+opts.h)*PX/2+') scale('+Math.min((opts.h-top)*0.36,opts.w*0.3)*PX/12+') translate(-12 -12)',
+      fill:'none',stroke:'#e7dcc0',strokeWidth:1.6,strokeLinecap:'round',strokeLinejoin:'round'}),
+    React.createElement('circle',{cx:cw-18,cy:18,r:12,fill:'#731c1c'}),
+    label(spell.level||'C',opts.w-0.2,0.23,8,{fill:'white',textAnchor:'middle'},'level'),
+    label(spell.name,0.1,header.title,Math.min(titleSize,(cw-50)/(spell.name.length*0.72)),{fontFamily:fonts.title,fontWeight:700},'title'),
+    label(subtitle,0.1,header.subtitle,Math.min(CARD_POINTS.subtitle*point,(cw-50)/(subtitle.length*0.45)),{fontStyle:'italic'},'subtitle'),
+    divider(header.divider),divider(header.divider+header.row),divider(header.bottom),
+    React.createElement('line',{x1:cw/2,x2:cw/2,y1:(header.divider+0.03)*PX,y2:(header.bottom-0.03)*PX,stroke:'#997648',strokeWidth:0.6}),
+    stats.map(([name,value],index)=>{
+      const center=0.1+(index%2+0.5)*(opts.w-0.2)/2;
+      const offset=Math.floor(index/2)*header.row;
+      return [label(name,center,offset+header.label,CARD_POINTS.label*point,{textAnchor:'middle',fontStyle:'italic'},name),
+        label(value,center,offset+header.value,statSize*point,{textAnchor:'middle',fontWeight:700},name+'Value')];
+    }),
+    lines.map(({text,baseline,style},index)=>label(text,0.1,baseline,size*1.25,{
+      fontStyle:style==='italic'?'italic':'normal',fontWeight:style==='bold'?700:400,
+      fill:style==='normal'?'#241a10':'#5a4123'},'line'+index)),notes);
 }
 
-function CardBackPreview({ cls }) {
-  const hex = CLASS_COLORS_HEX[cls] || '#786028';
-  return React.createElement('div',{style:{width:'100%',aspectRatio:'5/7',background:hex,borderRadius:'6px',border:'3px solid '+hex,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'space-between',padding:'8%',boxSizing:'border-box',boxShadow:'2px 2px 8px rgba(0,0,0,0.2)'}},
-    React.createElement('div',{style:{border:'1.5px solid rgba(255,255,255,0.7)',borderRadius:'3px',padding:'2px 8px',fontSize:'8px',letterSpacing:'2px',color:'rgba(255,255,255,0.9)',fontFamily:'Arial,sans-serif',fontWeight:700}},'SPELL CARD'),
-    React.createElement('div',{style:{width:'55%',aspectRatio:'1',borderRadius:'50%',border:'2px solid rgba(255,255,255,0.7)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:'24px'}},
-      ({Bard:'♪',Cleric:'✦',Druid:'🌿',Paladin:'✙',Ranger:'⚔',Sorcerer:'✦',Warlock:'👁',Wizard:'✦',Barbarian:'⚔',Fighter:'⚔',Mechanist:'⚙',Monk:'○',Rogue:'†',Theurge:'🔥',Vanguard:'🛡',Witch:'☽'})[cls]||'✦'
-    ),
-    React.createElement('div',{style:{fontSize:'9px',letterSpacing:'3px',color:'#fff',fontFamily:'Arial,sans-serif',fontWeight:700}},cls.toUpperCase())
-  );
+function CardBackPreview({cls,opts}){
+  const width=opts.w*90,height=opts.h*90,radius=Math.min(width,height)*0.29;
+  return React.createElement('svg',{width,height,style:{background:'rgb('+(CLASS_COLORS_PDF[cls]||[120,90,40]).join(',')+')',borderRadius:'6px',fontFamily:'Arial,sans-serif',fontWeight:700},fill:'white',textAnchor:'middle'},
+    React.createElement('rect',{x:9,y:9,width:width-18,height:height-18,rx:5,stroke:'white',fill:'none'}),
+    React.createElement('text',{x:width/2,y:26,fontSize:7.5},'S P E L L   C A R D'),
+    React.createElement('circle',{cx:width/2,cy:height/2,r:radius,stroke:'white',fill:'none'}),
+    React.createElement('path',{d:classIconPath(cls),transform:'translate('+width/2+' '+height/2+') scale('+radius*0.62/12+') translate(-12 -12)',
+      fill:'none',stroke:'white',strokeWidth:1.6,strokeLinecap:'round',strokeLinejoin:'round'}),
+    React.createElement('text',{x:width/2,y:height-20,fontSize:11},cls.toUpperCase().split('').join(' ')));
 }
 
 // ── Print Cards Modal ─────────────────────────────────────────
@@ -3004,7 +2776,7 @@ const CARD_FONT_CSS = {
   classic:{ title:"'Times New Roman',Times,Georgia,serif", body:"'Times New Roman',Times,Georgia,serif" },
   clean:  { title:"Helvetica,Arial,sans-serif", body:"Helvetica,Arial,sans-serif" },
 };
-const TEXT_SIZES = [['auto','Auto'],['small','Small'],['medium','Medium'],['large','Large']];
+const TEXT_SIZES = [['auto','Auto','10 to 8 pt'],['small','Small','8 pt'],['medium','Medium','9 pt'],['large','Large','10 pt']];
 const CARD_LAYOUTS = [['full','Full Text'],['compact','Compact'],['notes','+ Note Lines']];
 
 function PrintCardsModal({ onClose }) {
@@ -3058,8 +2830,10 @@ function PrintCardsModal({ onClose }) {
     paper,layout,fontSize:effSize,font:effFont,cropMarks,doubleSided,backClass,
   };
   const lay=calcLayout(opts.w,opts.h,paper);
-  const selectedSpells=allSpells.filter(s=>selectedNames.has(s.name)).sort((a,b)=>a.level-b.level||a.name.localeCompare(b.name));
-  const sheets=Math.ceil(selectedSpells.length/lay.perPage);
+  const selectedSpells=useMemo(()=>allSpells.filter(s=>selectedNames.has(s.name)).sort((a,b)=>a.level-b.level||a.name.localeCompare(b.name)),[allSpells,selectedNames]);
+  const needsLayout=step!==1;
+  const cards=useMemo(()=>needsLayout?planSpellCards(selectedSpells,opts):[],[needsLayout,selectedSpells,opts.w,opts.h,layout,effSize,effFont]);
+  const sheets=Math.ceil(cards.length/lay.perPage);
   const pageCount=sheets*(doubleSided?2:1);
 
   const printFiltered=useFiltered('',printFilters);
@@ -3087,7 +2861,7 @@ function PrintCardsModal({ onClose }) {
     setGenerating(true); setPdfReady(null);
     await new Promise(r=>setTimeout(r,30));
     try{
-      const result=await generatePDF(selectedSpells,opts);
+      const result=await generatePDF(cards,opts);
       if(!result) return;
       if(isMobile) setPdfReady(result);
       else downloadBlob(result.blob,result.fileName);
@@ -3112,7 +2886,7 @@ function PrintCardsModal({ onClose }) {
   const check=(checked,onChange,label)=>React.createElement('label',{style:{display:'flex',alignItems:'center',gap:'10px',cursor:'pointer',fontSize:'14px',color:'var(--text2)',padding:'4px 0'}},
     React.createElement('input',{type:'checkbox',checked,onChange:e=>onChange(e.target.checked),style:{accentColor:'var(--accent)',width:'18px',height:'18px',cursor:'pointer'}}),label);
   const numInput=(val,set,min,max,label)=>React.createElement('label',{style:{fontSize:'13px',color:'var(--text2)',display:'flex',alignItems:'center',gap:'6px'}},label,
-    React.createElement('input',{type:'number',inputMode:'decimal',value:val,min,max,step:0.05,onChange:e=>set(e.target.value),style:{width:'70px',padding:'6px 8px',background:'var(--bg)',border:'1px solid var(--border2)',borderRadius:'8px',color:'var(--text)',fontSize:'14px',fontFamily:'Inter,sans-serif'}}));
+    React.createElement('input',{type:'number',inputMode:'decimal',value:val,min,max,step:0.05,onChange:e=>{set(e.target.value);setPdfReady(null);},style:{width:'70px',padding:'6px 8px',background:'var(--bg)',border:'1px solid var(--border2)',borderRadius:'8px',color:'var(--text)',fontSize:'14px',fontFamily:'Inter,sans-serif'}}));
 
   // ── STEP 1: spells
   const charPicker=()=>{
@@ -3174,13 +2948,15 @@ function PrintCardsModal({ onClose }) {
       React.createElement('div',{style:{fontSize:'14px',color:'var(--text2)',lineHeight:1.7}},
         React.createElement('div',null,React.createElement('b',{style:{color:'var(--text)'}},lay.perPage),` card${lay.perPage===1?'':'s'} per page`),
         React.createElement('div',null,`${opts.w}″ × ${opts.h}″ on ${paper==='a4'?'A4':'US Letter'}`),
-        React.createElement('div',null,React.createElement('b',{style:{color:'var(--accent)'}},selectedSpells.length),` spells → `,React.createElement('b',{style:{color:'var(--accent)'}},sheets),` sheet${sheets===1?'':'s'}`)
+        React.createElement('div',null,React.createElement('b',{style:{color:'var(--accent)'}},selectedSpells.length),` spells / ${cards.length} cards → `,React.createElement('b',{style:{color:'var(--accent)'}},sheets),` sheet${sheets===1?'':'s'}`)
       )
     )
   );
 
   // ── STEP 3: layout, preview, print
-  const previewSpell=selectedSpells[Math.min(previewIdx,selectedSpells.length-1)]||null;
+  const cardIndex=Math.min(previewIdx,cards.length-1);
+  const previewCard=cards[cardIndex];
+  const previewSpell=previewCard?.spell;
   const PX=90;
   const boxW=isMobile?Math.min(window.innerWidth-48,260):240, boxH=isMobile?320:340;
   const pScale=Math.min(boxW/(opts.w*PX),boxH/(opts.h*PX),1);
@@ -3188,11 +2964,12 @@ function PrintCardsModal({ onClose }) {
   const preview=()=>React.createElement('div',{style:{display:'flex',flexDirection:'column',alignItems:'center',gap:'10px'}},
     React.createElement('div',{style:{width:opts.w*PX*pScale+'px',height:opts.h*PX*pScale+'px',position:'relative'}},
       React.createElement('div',{style:{position:'absolute',top:0,left:0,transformOrigin:'top left',transform:`scale(${pScale})`,width:opts.w*PX+'px'}},
-        previewSide==='back'?React.createElement(CardBackPreview,{cls:backCls}):React.createElement(CardPreview,{spell:previewSpell,opts}))),
-    selectedSpells.length>1&&React.createElement('div',{style:{display:'flex',alignItems:'center',gap:'10px',fontSize:'13px',color:'var(--text3)'}},
-      React.createElement('button',{type:'button','aria-label':'Previous card',style:pill(false),disabled:previewIdx===0,onClick:()=>setPreviewIdx(i=>Math.max(0,i-1))},'←'),
-      React.createElement('span',null,`${Math.min(previewIdx,selectedSpells.length-1)+1} / ${selectedSpells.length}`),
-      React.createElement('button',{type:'button','aria-label':'Next card',style:pill(false),disabled:previewIdx>=selectedSpells.length-1,onClick:()=>setPreviewIdx(i=>Math.min(selectedSpells.length-1,i+1))},'→')),
+        doubleSided&&previewSide==='back'?React.createElement(CardBackPreview,{cls:backCls,opts}):React.createElement(CardPreview,{card:previewCard,opts}))),
+    previewCard?.total>1&&React.createElement('div',{style:{fontSize:'13px',color:'var(--text2)'}},'Part '+previewCard.part+' of '+previewCard.total),
+    cards.length>1&&React.createElement('div',{style:{display:'flex',alignItems:'center',gap:'10px',fontSize:'13px',color:'var(--text3)'}},
+      React.createElement('button',{type:'button','aria-label':'Previous card',style:pill(false),disabled:cardIndex<=0,onClick:()=>setPreviewIdx(Math.max(0,cardIndex-1))},'←'),
+      React.createElement('span',null,`${Math.min(previewIdx,cards.length-1)+1} / ${cards.length}`),
+      React.createElement('button',{type:'button','aria-label':'Next card',style:pill(false),disabled:previewIdx>=cards.length-1,onClick:()=>setPreviewIdx(i=>Math.min(cards.length-1,i+1))},'→')),
     doubleSided&&row(...[['front','Front'],['back','Back']].map(([v,l])=>React.createElement('button',{key:v,type:'button',style:pill(previewSide===v),onClick:()=>setPreviewSide(v)},l)))
   );
   const proRow=(label,items,value,setValue)=>section(label,row(...items.map(([v,l,sub])=>React.createElement('button',{key:v,type:'button',
@@ -3201,6 +2978,9 @@ function PrintCardsModal({ onClose }) {
     sub?[React.createElement('span',{key:'l',style:{fontWeight:600,fontSize:'14px'}},l),React.createElement('span',{key:'s',style:{fontSize:'11px',color:'var(--text3)'}},sub)]:l))),!isPro);
   const options=()=>React.createElement('div',{style:{display:'flex',flexDirection:'column',gap:'18px'}},
     section('Layout',row(...CARD_LAYOUTS.map(([v,l])=>React.createElement('button',{key:v,type:'button',style:pill(layout===v),onClick:()=>{setLayout(v);setPdfReady(null);}},l)))),
+    React.createElement('div',{style:{fontSize:'13px',color:'var(--text2)'}},
+      layout==='compact'?'Compact prints only the first description paragraph. ':'',
+      cards.length>selectedSpells.length?(cards.length-selectedSpells.length)+' extra cards for long spells. Each part is numbered.':'Long spells continue on numbered cards.'),
     proRow('Font',Object.entries(CARD_FONTS).map(([v,f])=>[v,f.label,f.sub]),effFont,setFont),
     proRow('Text size',TEXT_SIZES,effSize,setFontSize),
     section('Printing',React.createElement('div',null,
@@ -3221,7 +3001,9 @@ function PrintCardsModal({ onClose }) {
   const STEPS=[[1,'Spells'],[2,'Card & paper'],[3,'Layout & print']];
   const canNext=step===1?selectedSpells.length>0:true;
   const footerBtn=(primary,disabled)=>({flex:primary?2:1,padding:'13px',borderRadius:'10px',border:primary?'none':'1px solid var(--border2)',background:primary?(disabled?'var(--bg3)':'var(--accent)'):'var(--bg3)',color:primary?(disabled?'var(--text3)':'#1a1208'):'var(--text)',fontSize:'15px',fontWeight:700,cursor:disabled?'not-allowed':'pointer',fontFamily:'Inter,sans-serif'});
-  const summary=`${selectedSpells.length} spell${selectedSpells.length===1?'':'s'} · ${pageCount} page${pageCount===1?'':'s'}`;
+  const spellCount=selectedSpells.length+(selectedSpells.length===1?' spell':' spells');
+  const summary=step===1?spellCount+' selected':!window.jspdf?'PDF library unavailable. Reload while online.':
+    [spellCount,cards.length+(cards.length===1?' card':' cards'),pageCount+(pageCount===1?' page':' pages')].join(' \u00b7 ');
 
   return React.createElement('div',{style:{position:'fixed',inset:0,zIndex:9000,background:isMobile?'var(--bg)':'rgba(0,0,0,0.7)',display:'flex',justifyContent:'center',alignItems:'stretch'}},
     React.createElement('div',{role:'dialog','aria-modal':'true','aria-label':'Print spell cards',style:{background:'var(--bg2)',width:'100%',maxWidth:isMobile?'none':'900px',display:'flex',flexDirection:'column',height:'100%',paddingTop:'env(safe-area-inset-top, 0px)'}},
