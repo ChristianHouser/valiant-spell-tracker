@@ -311,7 +311,27 @@ function SpellRow({spell,selected,onClick,onAdd}) {
 }
 
 // ── GROUPED LIST ──
+function useCircleVisibility() {
+  const [hidden, setHidden] = useState([]);
+  return {
+    isHidden: level => hidden.includes(level),
+    toggle: level => setHidden(previous => togArr(previous, level))
+  };
+}
+
+function CircleToggle({level, visibility}) {
+  const hidden = visibility.isHidden(level);
+  const action = hidden ? 'Show' : 'Hide';
+  const label = level === 0 ? 'cantrips' : CIRCLE_NAMES[level] + ' spells';
+  return React.createElement('button', {
+    type:'button', className:'circle-toggle', title:action+' spells',
+    'aria-label':action+' '+label, 'aria-expanded':!hidden,
+    onClick:()=>visibility.toggle(level)
+  }, appIcon(hidden?'show':'hide',18,2));
+}
+
 function GroupedList({spells,selected,onSelect,onAddSpell}) {
+  const visibility = useCircleVisibility();
   if (!spells.length) return React.createElement('div',{className:'empty-state'},
     React.createElement('div',{className:'empty-icon'},'✦'),
     React.createElement('div',{className:'empty-text'},'No spells match your filters')
@@ -321,13 +341,18 @@ function GroupedList({spells,selected,onSelect,onAddSpell}) {
     if(!cur||cur.level!==s.level){cur={level:s.level,spells:[]};groups.push(cur);}
     cur.spells.push(s);
   });
-  return React.createElement('div',null,...groups.flatMap(g=>[
-    React.createElement('div',{key:`h${g.level}`,className:'level-header'},
-      React.createElement('span',{className:'level-header-name'},CIRCLE_NAMES[g.level]),
-      React.createElement('span',{className:'level-header-count'},`${g.spells.length} Spells`)
-    ),
-    ...g.spells.map(s=>React.createElement(SpellRow,{key:s.name,spell:s,selected:selected&&selected.name===s.name,onClick:()=>onSelect(s),onAdd:onAddSpell}))
-  ]));
+  return React.createElement('div',null,groups.map(group=>
+    React.createElement('div',{key:group.level},
+      React.createElement('div',{className:'level-header'},
+        React.createElement('span',{className:'level-header-name'},CIRCLE_NAMES[group.level]),
+        React.createElement('span',{className:'level-header-count'},group.spells.length+' Spells'),
+        React.createElement(CircleToggle,{level:group.level,visibility})
+      ),
+      !visibility.isHidden(group.level)&&group.spells.map(spell=>React.createElement(SpellRow,{
+        key:spell.name,spell,selected:selected&&selected.name===spell.name,onClick:()=>onSelect(spell),onAdd:onAddSpell
+      }))
+    )
+  ));
 }
 
 // ── DETAIL CONTENT ──
@@ -831,8 +856,9 @@ function CharacterDetail({character, onBack, onUpdate}) {
   const [scrollY, setScrollY] = useState(0);
   const [viewingSpell, setViewingSpell] = useState(null);
   const [addingSpell, setAddingSpell] = useState(null);
-  const [collapsedLevels, setCollapsedLevels] = useState(new Set());
-  const toggleLevelCollapse=(lv)=>setCollapsedLevels(prev=>{const n=new Set(prev);n.has(lv)?n.delete(lv):n.add(lv);return n;});
+  const classCircles = useCircleVisibility();
+  const knownCircles = useCircleVisibility();
+  const preparedCircles = useCircleVisibility();
   const scrollRef = useRef(null);
   const headerContentRef = useRef(null);
   const saveRef = useRef(null);
@@ -1090,10 +1116,9 @@ function CharacterDetail({character, onBack, onUpdate}) {
   }
 
   // Level group header
-  function LvlHeader({level,count,showCircles,showEye,stickyTop=0}){
+  function LvlHeader({level,count,showCircles,visibility,stickyTop=0}){
     const hasSlots=showCircles&&level>0&&totalSlots[level-1]>0;
     const isExp=expandedCircle===level;
-    const isHidden=collapsedLevels.has(level);
     // Right-column width matches the spell-row right column
     const rightW=72;
     return React.createElement('div',{
@@ -1125,20 +1150,9 @@ function CharacterDetail({character, onBack, onUpdate}) {
             )
           )
         ),
-        // Right: spell count + optional eye icon
-        React.createElement('div',{style:{width:rightW,flexShrink:0,display:'flex',flexDirection:'column',justifyContent:'center',alignItems:'flex-end',gap:'3px'}},
+        React.createElement('div',{style:{width:rightW,flexShrink:0,display:'flex',flexDirection:'column',alignItems:'flex-end',gap:'3px'}},
           React.createElement('span',{className:'level-header-count',style:{whiteSpace:'nowrap'}},count+' Spells'),
-          showEye&&React.createElement('button',{
-            onClick:(e)=>{e.stopPropagation();toggleLevelCollapse(level);},
-            title:isHidden?'Show spells':'Hide spells',
-            style:{background:'transparent',border:'none',cursor:'pointer',padding:'2px 4px',color:isHidden?'var(--text2)':'var(--text3)',lineHeight:1}
-          }, isHidden
-            ? React.createElement('svg',{width:18,height:18,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},
-                React.createElement('path',{d:'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z'}),
-                React.createElement('circle',{cx:12,cy:12,r:3}))
-            : React.createElement('svg',{width:18,height:18,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},
-                React.createElement('path',{d:'M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24'}),
-                React.createElement('line',{x1:1,y1:1,x2:23,y2:23})))
+          React.createElement(CircleToggle,{level,visibility})
         )
       )
     );
@@ -1360,8 +1374,8 @@ function CharacterDetail({character, onBack, onUpdate}) {
           filteredClass.length===0
             ?React.createElement('div',{style:{textAlign:'center',padding:'60px 24px',color:'var(--text3)',fontSize:'15px'}},cdActiveCount>0?'No spells match the active filters.':'No spells available.')
             :groupByLevel(filteredClass).map(g=>React.createElement('div',{key:g.level},
-                React.createElement(LvlHeader,{level:g.level,count:g.spells.length,showCircles:false,showEye:true,stickyTop:stickyBarH}),
-                !collapsedLevels.has(g.level)&&g.spells.map(s=>React.createElement(SpellRowFull,{key:s.name,s,
+                React.createElement(LvlHeader,{level:g.level,count:g.spells.length,showCircles:false,visibility:classCircles,stickyTop:stickyBarH}),
+                !classCircles.isHidden(g.level)&&g.spells.map(s=>React.createElement(SpellRowFull,{key:s.name,s,
                   btnLabel:'Know',
                   btnActive:knownSpells.includes(s.name),
                   onToggle:()=>toggleKnown(s.name),
@@ -1372,8 +1386,8 @@ function CharacterDetail({character, onBack, onUpdate}) {
           filteredKnown.length===0
             ?React.createElement('div',{style:{textAlign:'center',padding:'60px 24px',color:'var(--text3)',fontSize:'15px'}},cdActiveCount>0?'No spells match the active filters.':'No spells known yet. Go to Class tab to add spells.')
             :groupByLevel(filteredKnown).map(g=>React.createElement('div',{key:g.level},
-                React.createElement(LvlHeader,{level:g.level,count:g.spells.length,showCircles:true,showEye:true,stickyTop:stickyBarH}),
-                !collapsedLevels.has(g.level)&&g.spells.map(s=>React.createElement(SpellRowFull,{key:s.name,s,
+                React.createElement(LvlHeader,{level:g.level,count:g.spells.length,showCircles:true,visibility:knownCircles,stickyTop:stickyBarH}),
+                !knownCircles.isHidden(g.level)&&g.spells.map(s=>React.createElement(SpellRowFull,{key:s.name,s,
                   btnLabel:'Prepare',
                   btnActive:preparedSpells.includes(s.name),
                   onToggle:()=>togglePrepared(s.name),
@@ -1384,8 +1398,8 @@ function CharacterDetail({character, onBack, onUpdate}) {
           filteredPrepared.length===0
             ?React.createElement('div',{style:{textAlign:'center',padding:'60px 24px',color:'var(--text3)',fontSize:'15px'}},cdActiveCount>0?'No spells match the active filters.':'No spells prepared yet. Go to Known tab to prepare spells.')
             :groupByLevel(filteredPrepared).map(g=>React.createElement('div',{key:g.level},
-                React.createElement(LvlHeader,{level:g.level,count:g.spells.length,showCircles:true,showEye:true,stickyTop:stickyBarH}),
-                !collapsedLevels.has(g.level)&&g.spells.map(s=>React.createElement(SpellRowPrepared,{key:s.name,s,onOpen:()=>setViewingSpell(s)}))
+                React.createElement(LvlHeader,{level:g.level,count:g.spells.length,showCircles:true,visibility:preparedCircles,stickyTop:stickyBarH}),
+                !preparedCircles.isHidden(g.level)&&g.spells.map(s=>React.createElement(SpellRowPrepared,{key:s.name,s,onOpen:()=>setViewingSpell(s)}))
               ))
         )
       )
@@ -1638,6 +1652,8 @@ function createAppIcons(){
     characters:line(p('M14.5 17.5 3 6V3h3l11.5 11.5'),p('m13 19 6-6'),p('m16 16 4 4'),p('m19 21 2-2'),p('M14.5 6.5 18 3h3v3l-3.5 3.5'),p('m5 14 4 4'),p('m7 17-3 3'),p('m3 19 2 2')),
     settings:line(React.createElement('circle',{cx:12,cy:12,r:3}),
       p('M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z')),
+    show:line(p('M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z'),React.createElement('circle',{cx:12,cy:12,r:3})),
+    hide:line(p('M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24'),p('M1 1L23 23')),
     filter:line(React.createElement('polygon',{points:'22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3'})),
     print:line(React.createElement('polyline',{points:'6 9 6 2 18 2 18 9'}),
       p('M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2'),
@@ -2698,7 +2714,7 @@ const TUTORIAL_STEPS = [
   {
     icon:'spells', title:'Find a spell',
     tips:[
-      ['Spells', 'Search by name or a phrase from the description, or browse the list by circle.'],
+      ['Spells', 'Search by name or description. Use the eye beside a circle to hide or show its spells in just that list.', 'hide'],
       ['Filters', 'Open the funnel or use the sidebar. Try combining Class and Circle, then choose Clear all to reset the filters.', 'filter'],
       ['Spell details', 'Open a spell to see its casting time, range, components, duration and full description. Look for R on ritual spells.']
     ]
