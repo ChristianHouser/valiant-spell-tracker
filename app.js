@@ -1458,7 +1458,7 @@ function CharactersPage({isMobile,selectedCharId,setSelectedCharId}) {
     ),
     chars.length===0
       ? React.createElement('div',{className:'chars-empty'},
-          React.createElement('div',{className:'chars-empty-icon'},'⚔'),
+          appIcon('characters',48),
           React.createElement('div',{className:'chars-empty-text'},'No characters yet'),
           React.createElement('div',{className:'chars-empty-sub'},'Tap "+ New Character" to create one'),
           React.createElement('button',{className:'add-char-btn',style:{marginTop:'8px'},onClick:startCreate},'+ New Character')
