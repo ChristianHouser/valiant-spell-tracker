@@ -1714,12 +1714,12 @@ function isNativeApp(){ const cap=window.Capacitor; return !!(cap&&typeof cap.is
 function authErrorMessage(e){
   const code=(e&&e.code)||'';
   const map={
-    'auth/invalid-credential':'Email or password is incorrect.',
-    'auth/wrong-password':'Email or password is incorrect.',
-    'auth/user-not-found':'Email or password is incorrect.',
+    'auth/invalid-credential':'Email or password is incorrect. If you signed up with Google, use Continue with Google instead.',
+    'auth/wrong-password':'Email or password is incorrect. If you signed up with Google, use Continue with Google instead.',
+    'auth/user-not-found':'Email or password is incorrect. If you signed up with Google, use Continue with Google instead.',
     'auth/invalid-email':"That email address doesn't look right.",
     'auth/missing-email':'Enter your email address first.',
-    'auth/email-already-in-use':'An account with this email already exists. Try signing in instead.',
+    'auth/email-already-in-use':'An account with this email already exists. Sign in instead, or use Continue with Google if that is how you signed up.',
     'auth/weak-password':'Choose a password with at least 6 characters.',
     'auth/missing-password':'Enter your password.',
     'auth/network-request-failed':"Can't reach the internet. Check your connection and try again.",
