@@ -506,6 +506,40 @@ function FilterSections({filters,setFilters}) {
   );
 }
 
+// ── APP SELECT ──
+// Looks like the app's own pickers instead of the phone's built-in dropdown.
+// options: [{value,label}]; placeholder is shown when value is empty.
+function AppSelect({value,options,onChange,placeholder,title,ariaLabel,invalid}){
+  const [open,setOpen]=useState(false);
+  useEffect(()=>{ if(open) return pushBack(()=>setOpen(false)); },[open]);
+  const current=options.find(o=>String(o.value)===String(value));
+  const close=()=>setOpen(false);
+  const choose=v=>{ onChange(v); close(); };
+  return React.createElement(React.Fragment,null,
+    React.createElement('button',{type:'button',className:'create-input','aria-label':ariaLabel,'aria-haspopup':'listbox',onClick:()=>setOpen(true),
+      style:{display:'flex',alignItems:'center',gap:'8px',textAlign:'left',cursor:'pointer',borderColor:invalid?'#c04040':undefined}},
+      React.createElement('span',{style:{flex:1,color:current?'var(--text)':'var(--text3)'}},current?current.label:placeholder),
+      React.createElement('span',{'aria-hidden':true,style:{color:'var(--text3)',fontSize:'18px',lineHeight:1,transform:'rotate(90deg)'}},'›')
+    ),
+    open&&React.createElement('div',{className:'picker-overlay open',style:{zIndex:9500},onClick:e=>{ if(e.target===e.currentTarget) close(); }},
+      React.createElement('div',{className:'picker-sheet',role:'listbox','aria-label':title||ariaLabel},
+        React.createElement('div',{className:'picker-topbar'},
+          React.createElement('span',{className:'picker-title'},title||placeholder),
+          React.createElement('button',{type:'button',className:'picker-close','aria-label':'Close',onClick:close},'×')
+        ),
+        options.map(o=>{
+          const on=String(o.value)===String(value);
+          return React.createElement('div',{key:String(o.value),className:'picker-item',role:'option','aria-selected':on,onClick:()=>choose(o.value),
+            style:on?{background:'var(--accent-bg)',boxShadow:'inset 3px 0 0 var(--accent)'}:undefined},
+            React.createElement('span',{className:'picker-item-name',style:on?{color:'var(--accent)',fontWeight:700}:undefined},o.label),
+            on&&React.createElement('span',{className:'picker-check'},'✓')
+          );
+        })
+      )
+    )
+  );
+}
+
 // ── CLASS PICKER ──
 function ClassPicker({open,selected,onToggle,onConfirm,onClose}) {
   return React.createElement('div',{className:`picker-overlay${open?' open':''}`,onClick:e=>{if(e.target===e.currentTarget)onClose();}},
@@ -532,10 +566,10 @@ function SubclassOptionPicker({subclass,value,onChange}){
   const cfg=SUBCLASS_OPTIONS[subclass];
   if(!cfg) return null;
   return React.createElement('div',{className:'create-field'},
-    React.createElement('select',{className:'create-input',value:value||'',onChange:e=>onChange(e.target.value),style:{appearance:'auto',cursor:'pointer'},'aria-label':cfg.label},
-      React.createElement('option',{value:''},cfg.defaultOption?`${cfg.label}: ${cfg.defaultOption} (default)`:`${cfg.label} (choose for origin spells)`),
-      Object.keys(cfg.options).map(o=>React.createElement('option',{key:o,value:o},`${cfg.label}: ${o}`))
-    )
+    React.createElement(AppSelect,{value:value||'',onChange,ariaLabel:cfg.label,title:cfg.label,
+      placeholder:`${cfg.label} (choose for origin spells)`,
+      options:[...(cfg.defaultOption?[{value:'',label:`${cfg.label}: ${cfg.defaultOption} (default)`}]:[]),
+        ...Object.keys(cfg.options).map(o=>({value:o,label:`${cfg.label}: ${o}`}))]})
   );
 }
 
@@ -614,12 +648,10 @@ function CharacterForm({character,onClose,onSave}) {
         React.createElement('button',{type:'button','aria-label':'Raise '+cls+' level',disabled:lv>=20,onClick:()=>step(cls,1),style:stepBtn(lv>=20)},'+')
       ),
       need&&React.createElement('div',{style:{marginTop:'10px'}},
-        React.createElement('select',{className:'create-input',value:subs[cls]||'','aria-label':cls+' subclass',
-          onChange:e=>{ const v=e.target.value; setSubs(sb=>({...sb,[cls]:v})); setOpts(o=>({...o,[cls]:''})); },
-          style:{appearance:'auto',cursor:'pointer',borderColor:bad?'#c04040':undefined}},
-          React.createElement('option',{value:''},'Choose '+cls+' subclass (required)'),
-          (SUBCLASSES[cls]||[]).map(sb=>React.createElement('option',{key:sb,value:sb},sb))
-        ),
+        React.createElement(AppSelect,{value:subs[cls]||'',ariaLabel:cls+' subclass',invalid:bad,
+          title:'Choose '+cls+' Subclass',placeholder:'Choose '+cls+' subclass (required)',
+          options:(SUBCLASSES[cls]||[]).map(sb=>({value:sb,label:sb})),
+          onChange:v=>{ setSubs(sb=>({...sb,[cls]:v})); setOpts(o=>({...o,[cls]:''})); }}),
         subs[cls]&&React.createElement(SubclassOptionPicker,{subclass:subs[cls],value:opts[cls]||'',onChange:v=>setOpts(o=>({...o,[cls]:v}))})
       ),
       !need&&(SUBCLASSES[cls]||[]).length>0&&React.createElement('div',{style:{fontSize:'12px',color:'var(--text3)',marginTop:'6px'}},'Subclass is chosen at level '+SUBCLASS_LEVEL+'.')
@@ -1850,7 +1882,7 @@ function MobileApp({dark,themeMode,setThemeMode,search,setSearch,filters,setFilt
         React.createElement(FilterSections,{filters,setFilters})
       )
     ),
-    tab==='spells'&&React.createElement('div',{className:'m-scroll'},
+    React.createElement('div',{className:'m-scroll',style:tab==='spells'?undefined:{display:'none'}},
       React.createElement(GroupedList,{spells:filtered,selected,onSelect:setSelected,onAddSpell:spell=>setAddSpellTarget(spell)})
     ),
     tab==='characters'&&React.createElement('div',{style:{marginTop:'56px',height:`calc(100dvh - 56px - var(--tab-total))`,overflowY:'auto'}},
@@ -2985,9 +3017,8 @@ function HomebrewSpellForm({initial,onSave,onClose}) {
         ),
         // Circle
         React.createElement('div',{className:'create-field'},
-          React.createElement('select',{className:'create-input',value:level,onChange:e=>setLevel(Number(e.target.value)),style:{appearance:'auto',cursor:'pointer'}},
-            CIRCLE_NAMES.map((c,i)=>React.createElement('option',{key:i,value:i},c))
-          )
+          React.createElement(AppSelect,{value:level,onChange:v=>setLevel(Number(v)),ariaLabel:'Circle',title:'Choose a Circle',placeholder:'Circle',
+            options:CIRCLE_NAMES.map((c,i)=>({value:i,label:c}))})
         ),
         // Tradition
         React.createElement('div',{className:'create-field'},
@@ -2996,10 +3027,8 @@ function HomebrewSpellForm({initial,onSave,onClose}) {
         ),
         // School
         React.createElement('div',{className:'create-field'},
-          React.createElement('select',{className:'create-input',value:school,onChange:e=>setSchool(e.target.value),style:{appearance:'auto',cursor:'pointer'}},
-            React.createElement('option',{value:''},'Select a School'),
-            SCHOOLS.map(s=>React.createElement('option',{key:s,value:s},s))
-          )
+          React.createElement(AppSelect,{value:school,onChange:setSchool,ariaLabel:'School',title:'Choose a School',placeholder:'Select a School',
+            options:SCHOOLS.map(s=>({value:s,label:s}))})
         ),
         // Ritual
         React.createElement('div',{className:'create-field'},
@@ -3255,11 +3284,18 @@ function App() {
   const pro=useMemo(()=>({isPro,devMode,openPaywall:r=>setPaywallReason(r||''),openSignIn:()=>setShowSignIn(true),setDevPro:v=>{setIsPro(v);saveDevPro(v);}}),[isPro,devMode]);
   useEffect(()=>{ document.body.classList.toggle('light',!dark); document.documentElement.style.colorScheme=dark?'dark':'light'; },[dark]);
   const filtered=useFiltered(search,filters,isPro);
+  const [isDesktop,setIsDesktop]=useState(()=>!!(window.matchMedia&&window.matchMedia('(min-width: 768px)').matches));
+  useEffect(()=>{
+    if(!window.matchMedia) return;
+    const mq=window.matchMedia('(min-width: 768px)');
+    const onChange=e=>setIsDesktop(e.matches);
+    if(mq.addEventListener) mq.addEventListener('change',onChange); else mq.addListener(onChange);
+    return ()=>{ if(mq.removeEventListener) mq.removeEventListener('change',onChange); else mq.removeListener(onChange); };
+  },[]);
   const shared={dark,themeMode,setThemeMode,search,setSearch,filters,setFilters,filtered,showTutorial,setShowTutorial,showPrint,setShowPrint,tab,setTab,selectedCharId,setSelectedCharId,showHomebrew,setShowHomebrew};
   return React.createElement(ProContext.Provider,{value:pro},React.createElement('div',null,
     showSplash&&React.createElement(SplashScreen,{onDismiss:dismissSplash}),
-    React.createElement(DesktopApp,shared),
-    React.createElement(MobileApp,shared),
+    isDesktop?React.createElement(DesktopApp,shared):React.createElement(MobileApp,shared),
     showTutorial&&React.createElement(TutorialOverlay,{onClose:()=>setShowTutorial(false)}),
     showPrint&&React.createElement(PrintCardsModal,{onClose:()=>setShowPrint(false)}),
     showHomebrew&&React.createElement(HomebrewPage,{onClose:()=>setShowHomebrew(false)}),
