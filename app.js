@@ -1681,52 +1681,161 @@ function SettingsAction({icon,label,description,href,onClick,disabled}) {
   );
 }
 
+// ── ACCOUNTS (Firebase Auth) ────────────────────────────────────
+// An account alone unlocks nothing: Free with or without an account is identical.
+// Accounts exist so Pro can back up and sync (sync comes in a later step).
+const FIREBASE_CONFIG={
+  apiKey:"AIzaSyDy-Im2DBnfLuAcma_bf8GYTQHpwzGO2Wg",
+  authDomain:"valiant-spell-tracker-8f1b0.firebaseapp.com",
+  projectId:"valiant-spell-tracker-8f1b0",
+  storageBucket:"valiant-spell-tracker-8f1b0.firebasestorage.app",
+  messagingSenderId:"977259108400",
+  appId:"1:977259108400:web:b033d3a551cd7aae14b5f5"
+};
+let _fbAuth=null;
+function fbAuth(){
+  if(_fbAuth) return _fbAuth;
+  if(!window.firebase||!firebase.auth) return null;
+  try{ if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG); _fbAuth=firebase.auth(); }catch(e){ return null; }
+  return _fbAuth;
+}
+const AuthContext=React.createContext({user:null,ready:false});
+function useAuth(){ return React.useContext(AuthContext); }
+function useAuthState(){
+  const [state,setState]=useState({user:null,ready:false});
+  useEffect(()=>{
+    const auth=fbAuth();
+    if(!auth){ setState({user:null,ready:true}); return; }
+    return auth.onAuthStateChanged(user=>setState({user,ready:true}));
+  },[]);
+  return state;
+}
+function isNativeApp(){ const cap=window.Capacitor; return !!(cap&&typeof cap.isNativePlatform==='function'&&cap.isNativePlatform()); }
+function authErrorMessage(e){
+  const code=(e&&e.code)||'';
+  const map={
+    'auth/invalid-credential':'Email or password is incorrect.',
+    'auth/wrong-password':'Email or password is incorrect.',
+    'auth/user-not-found':'Email or password is incorrect.',
+    'auth/invalid-email':"That email address doesn't look right.",
+    'auth/missing-email':'Enter your email address first.',
+    'auth/email-already-in-use':'An account with this email already exists. Try signing in instead.',
+    'auth/weak-password':'Choose a password with at least 6 characters.',
+    'auth/missing-password':'Enter your password.',
+    'auth/network-request-failed':"Can't reach the internet. Check your connection and try again.",
+    'auth/too-many-requests':'Too many attempts. Wait a few minutes and try again.',
+    'auth/popup-blocked':'Your browser blocked the Google window. Allow pop-ups and try again.',
+    'auth/user-disabled':'This account has been disabled. Contact support.',
+    'auth/account-exists-with-different-credential':'This email already uses a different sign-in method. Try email and password.',
+    'auth/requires-recent-login':'For security, sign out, sign back in, then try again.',
+    'auth/operation-not-allowed':"This sign-in method isn't turned on yet."
+  };
+  return map[code]||('Something went wrong. '+((e&&e.message)||'Please try again.'));
+}
+async function signInWithGoogle(){
+  const auth=fbAuth();
+  if(!auth) throw {code:'auth/network-request-failed'};
+  if(isNativeApp()){
+    const plugin=window.Capacitor.Plugins&&window.Capacitor.Plugins.FirebaseAuthentication;
+    if(!plugin) throw {message:'Google sign-in in the app is coming soon. Use email for now.'};
+    const result=await plugin.signInWithGoogle({skipNativeAuth:true});
+    const idToken=result&&result.credential&&result.credential.idToken;
+    if(!idToken) throw {message:'Google sign-in was cancelled.'};
+    return auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(idToken));
+  }
+  return auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+}
+
 function AccountSection({section}) {
   const {isPro,openPaywall,openSignIn}=useEntitlement();
-  return React.createElement(React.Fragment,null,
-    section('Account'),
-    !isPro&&React.createElement(SettingsAction,{icon:'pro',label:'Upgrade to Pro',
-      description:'Unlock premium features, cloud backup, and cross-device syncing.',onClick:()=>openPaywall('')}),
-    React.createElement(SettingsAction,{icon:'account',label:isPro?'Sign In':'Already have Pro? Sign in',
+  const {user,ready}=useAuth();
+  const [busy,setBusy]=useState(false);
+  const signOut=async()=>{ const auth=fbAuth(); if(auth) await auth.signOut(); };
+  const deleteAccount=async()=>{
+    if(!user||busy) return;
+    if(!window.confirm('Delete your Valiant account? This cannot be undone. Characters and homebrew saved on this device are kept.')) return;
+    setBusy(true);
+    try{ await user.delete(); }
+    catch(e){ alert(authErrorMessage(e)); }
+    finally{ setBusy(false); }
+  };
+  const rows=[];
+  if(!isPro) rows.push(React.createElement(SettingsAction,{key:'pro',icon:'pro',label:'Upgrade to Pro',
+    description:'Unlock premium features, cloud backup, and cross-device syncing.',onClick:()=>openPaywall('')}));
+  if(user){
+    rows.push(React.createElement('div',{key:'me',className:'settings-action',style:{cursor:'default'}},
+      appIcon('account',21),
+      React.createElement('span',null,user.displayName||user.email||'Signed in',
+        React.createElement('small',null,[user.displayName&&user.email,isPro?'Pro member':'Free plan'].filter(Boolean).join(' · ')),
+        isPro&&React.createElement('small',null,'Cloud sync is coming soon. Your data is saved on this device.'))));
+    rows.push(React.createElement(SettingsAction,{key:'out',icon:'signout',label:'Sign Out',onClick:signOut}));
+    rows.push(React.createElement(SettingsAction,{key:'del',icon:'trash',label:busy?'Deleting…':'Delete Account',
+      description:'Permanently remove your account.',onClick:deleteAccount,disabled:busy}));
+  }else if(ready){
+    rows.push(React.createElement(SettingsAction,{key:'in',icon:'account',label:isPro?'Sign In':'Already have Pro? Sign in',
       description:isPro?'Back up and sync your characters across devices.':'Restore your Pro membership and synced data.',
-      onClick:openSignIn})
-  );
+      onClick:openSignIn}));
+  }
+  return React.createElement(React.Fragment,null,section('Account'),...rows);
 }
 
 // One screen for both signing in and creating an account. Google and Apple handle
-// both automatically; only email needs the toggle. Placeholder until Firebase is connected.
+// both automatically; only email needs the toggle.
 function SignInModal({onClose}){
   const [mode,setMode]=useState('signin');
   const [email,setEmail]=useState('');
   const [password,setPassword]=useState('');
   const [confirm,setConfirm]=useState('');
-  const [notice,setNotice]=useState('');
+  const [notice,setNotice]=useState(null);
+  const [busy,setBusy]=useState(false);
   useEffect(()=>pushBack(onClose),[]);
   const creating=mode==='create';
-  const switchMode=()=>{ setMode(creating?'signin':'create'); setConfirm(''); setNotice(''); };
-  const comingSoon=()=>setNotice('Accounts are coming soon. Nothing was sent, and your data is still saved on this device.');
+  const switchMode=()=>{ setMode(creating?'signin':'create'); setConfirm(''); setNotice(null); };
+  const run=async fn=>{
+    if(busy) return;
+    setBusy(true); setNotice(null);
+    try{ await fn(); }
+    catch(e){ if(e&&(e.code==='auth/popup-closed-by-user'||e.code==='auth/cancelled-popup-request')) return; setNotice({error:true,text:e&&e.code?authErrorMessage(e):((e&&e.message)||authErrorMessage(e))}); }
+    finally{ setBusy(false); }
+  };
+  const auth=()=>{ const a=fbAuth(); if(!a) throw {code:'auth/network-request-failed'}; return a; };
   const submit=e=>{
     e.preventDefault();
-    if(creating&&password!==confirm){ setNotice('Passwords don\'t match.'); return; }
-    comingSoon();
+    if(creating&&password!==confirm){ setNotice({error:true,text:"Passwords don't match."}); return; }
+    run(async()=>{
+      if(creating){
+        const cred=await auth().createUserWithEmailAndPassword(email.trim(),password);
+        try{ await cred.user.sendEmailVerification(); }catch{}
+      }else{
+        await auth().signInWithEmailAndPassword(email.trim(),password);
+      }
+      onClose();
+    });
   };
+  const google=()=>run(async()=>{ await signInWithGoogle(); onClose(); });
+  const apple=()=>setNotice({error:false,text:'Sign in with Apple is coming with the iPhone app.'});
+  const forgot=()=>run(async()=>{
+    if(!email.trim()) throw {code:'auth/missing-email'};
+    await auth().sendPasswordResetEmail(email.trim());
+    setNotice({error:false,text:'If an account exists for that email, a password reset link is on its way.'});
+  });
   const font='Inter,sans-serif';
-  const provider=label=>React.createElement('button',{type:'button',onClick:comingSoon,
-    style:{width:'100%',padding:'12px',borderRadius:'10px',border:'1px solid var(--border2)',background:'var(--bg3)',color:'var(--text)',fontSize:'15px',fontWeight:600,fontFamily:font,cursor:'pointer'}},label);
+  const provider=(label,onClick)=>React.createElement('button',{type:'button',onClick,disabled:busy,
+    style:{width:'100%',padding:'12px',borderRadius:'10px',border:'1px solid var(--border2)',background:'var(--bg3)',color:'var(--text)',fontSize:'15px',fontWeight:600,fontFamily:font,cursor:busy?'default':'pointer',opacity:busy?0.6:1}},label);
   const field=(label,props)=>React.createElement('label',{style:{display:'block',fontSize:'13px',fontWeight:600,color:'var(--text2)'}},label,
-    React.createElement('input',{...props,required:true,
+    React.createElement('input',{...props,required:true,disabled:busy,
       style:{display:'block',width:'100%',boxSizing:'border-box',marginTop:'6px',padding:'11px 12px',background:'var(--bg3)',color:'var(--text)',fontSize:'16px',fontFamily:font,border:'1px solid var(--border2)',borderRadius:'10px'}}));
-  const link=(text,onClick)=>React.createElement('button',{type:'button',onClick,
+  const link=(text,onClick)=>React.createElement('button',{type:'button',onClick,disabled:busy,
     style:{background:'none',border:0,padding:'4px',color:'var(--accent)',fontSize:'14px',fontWeight:600,fontFamily:font,cursor:'pointer'}},text);
   return React.createElement('div',{onClick:onClose,style:{position:'fixed',inset:0,zIndex:9000,background:'rgba(0,0,0,0.7)',display:'flex',alignItems:'flex-end',justifyContent:'center'}},
     React.createElement('div',{role:'dialog','aria-modal':'true','aria-label':creating?'Create Account':'Sign In',onClick:e=>e.stopPropagation(),
       style:{width:'100%',maxWidth:'480px',background:'var(--bg2)',borderRadius:'20px 20px 0 0',padding:'24px 24px calc(24px + env(safe-area-inset-bottom, 0px))',maxHeight:'90vh',overflowY:'auto',border:'1px solid var(--border2)',boxSizing:'border-box'}},
       React.createElement('div',{style:{width:'36px',height:'4px',background:'var(--border2)',borderRadius:'2px',margin:'0 auto 18px'}}),
       React.createElement('div',{style:{fontFamily:"'Cinzel',serif",fontSize:'22px',fontWeight:600,color:'var(--text)',textAlign:'center'}},creating?'Create Account':'Sign In'),
-      React.createElement('div',{style:{fontSize:'13px',color:'var(--text3)',textAlign:'center',margin:'6px 0 18px'}},'Accounts are part of Pro, for cloud backup and sync.'),
+      React.createElement('div',{style:{fontSize:'13px',color:'var(--text3)',textAlign:'center',margin:'6px 0 18px'}},'Accounts are for Pro cloud backup and sync.'),
       React.createElement('div',{style:{display:'flex',flexDirection:'column',gap:'10px'}},
-        provider('Continue with Apple'),
-        provider('Continue with Google')
+        provider('Continue with Apple',apple),
+        provider('Continue with Google',google)
       ),
       React.createElement('div',{style:{display:'flex',alignItems:'center',gap:'10px',margin:'18px 0',color:'var(--text3)',fontSize:'12px'}},
         React.createElement('span',{style:{flex:1,height:'1px',background:'var(--border2)'}}),'or',
@@ -1735,12 +1844,13 @@ function SignInModal({onClose}){
         field('Email',{type:'email',autoComplete:'email',value:email,onChange:e=>setEmail(e.target.value)}),
         field('Password',{type:'password',autoComplete:creating?'new-password':'current-password',minLength:creating?6:undefined,value:password,onChange:e=>setPassword(e.target.value)}),
         creating&&field('Confirm password',{type:'password',autoComplete:'new-password',value:confirm,onChange:e=>setConfirm(e.target.value)}),
-        React.createElement('button',{type:'submit',
-          style:{width:'100%',marginTop:'4px',padding:'13px',borderRadius:'10px',border:'1px solid var(--accent)',background:'var(--accent)',color:'var(--bg2)',fontSize:'15px',fontWeight:700,fontFamily:font,cursor:'pointer'}},creating?'Create Account':'Sign In')
+        React.createElement('button',{type:'submit',disabled:busy,
+          style:{width:'100%',marginTop:'4px',padding:'13px',borderRadius:'10px',border:'1px solid var(--accent)',background:'var(--accent)',color:'var(--bg2)',fontSize:'15px',fontWeight:700,fontFamily:font,cursor:busy?'default':'pointer',opacity:busy?0.7:1}},
+          busy?'Please wait…':(creating?'Create Account':'Sign In'))
       ),
-      notice&&React.createElement('div',{role:'status',style:{marginTop:'12px',fontSize:'13px',color:'var(--text2)',textAlign:'center',lineHeight:1.5}},notice),
+      notice&&React.createElement('div',{role:notice.error?'alert':'status',style:{marginTop:'12px',fontSize:'13px',color:notice.error?'#c04040':'var(--text2)',textAlign:'center',lineHeight:1.5}},notice.text),
       React.createElement('div',{style:{textAlign:'center',marginTop:'10px'}},
-        !creating&&link('Forgot password?',comingSoon)),
+        !creating&&link('Forgot password?',forgot)),
       React.createElement('div',{style:{textAlign:'center',marginTop:'6px',fontSize:'14px',color:'var(--text2)'}},
         creating?'Already have an account? ':'Don\'t have an account? ',
         link(creating?'Sign in':'Create one',switchMode))
@@ -1822,6 +1932,8 @@ function createAppIcons(){
     share:line(React.createElement('circle',{cx:5,cy:12,r:3}),React.createElement('circle',{cx:18,cy:5,r:3}),React.createElement('circle',{cx:18,cy:19,r:3}),p('m7.7 10.6 7.6-4.2m-7.6 7.2 7.6 4.2')),
     info:line(React.createElement('circle',{cx:12,cy:12,r:10}),p('M12 11v6m0-10v.2')),
     account:line(React.createElement('circle',{cx:12,cy:8,r:4}),p('M4 21a8 8 0 0 1 16 0')),
+    signout:line(p('M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4'),p('m16 17 5-5-5-5'),p('M21 12H9')),
+    trash:line(p('M3 6h18'),p('M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6'),p('M10 11v6M14 11v6'),p('M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2')),
     pro:React.createElement('svg',{viewBox:'0 0 24 24','aria-hidden':'true'},
       React.createElement('path',{fill:'currentColor',d:'M12 1.5c.5 5.2 2.3 9 10.5 10.5-8.2 1.5-10 5.3-10.5 10.5-.5-5.2-2.3-9-10.5-10.5C9.7 10.5 11.5 6.7 12 1.5z'})),
     filter:line(React.createElement('polygon',{points:'22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3'})),
@@ -3327,7 +3439,8 @@ function App() {
     return ()=>{ if(mq.removeEventListener) mq.removeEventListener('change',onChange); else mq.removeListener(onChange); };
   },[]);
   const shared={dark,themeMode,setThemeMode,search,setSearch,filters,setFilters,filtered,showTutorial,setShowTutorial,showPrint,setShowPrint,tab,setTab,selectedCharId,setSelectedCharId,showHomebrew,setShowHomebrew};
-  return React.createElement(ProContext.Provider,{value:pro},React.createElement('div',null,
+  const authState=useAuthState();
+  return React.createElement(AuthContext.Provider,{value:authState},React.createElement(ProContext.Provider,{value:pro},React.createElement('div',null,
     showSplash&&React.createElement(SplashScreen,{onDismiss:dismissSplash}),
     isDesktop?React.createElement(DesktopApp,shared):React.createElement(MobileApp,shared),
     showTutorial&&React.createElement(TutorialOverlay,{onClose:()=>setShowTutorial(false)}),
@@ -3336,7 +3449,7 @@ function App() {
     paywallReason!==null&&React.createElement(PaywallModal,{reason:paywallReason,onClose:()=>setPaywallReason(null)}),
     launchOffer&&paywallReason===null&&React.createElement(PaywallModal,{launch:true,onClose:()=>setLaunchOffer(false)}),
     showSignIn&&React.createElement(SignInModal,{onClose:()=>setShowSignIn(false)})
-  ));
+  )));
 }
 
 // Android hardware back button support via History API
