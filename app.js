@@ -2481,6 +2481,15 @@ async function generatePDF(cards, rawOpts) {
 
 // ── Live preview card (HTML/React) ─────────────────────────────
 // Scroll divider element for card preview
+// Width a line takes in the PDF (inches). Phones without Times draw the preview in a wider
+// substitute font, so preview lines are squeezed to this width to match the printed card.
+let _measureDoc=null;
+function pdfLineWidth(text,style,size,opts){
+  if(!window.jspdf) return null;
+  if(!_measureDoc) _measureDoc=new window.jspdf.jsPDF({unit:'in'});
+  pdfFont(_measureDoc,opts,style); _measureDoc.setFontSize(size);
+  return _measureDoc.getTextWidth(text);
+}
 function CardPreview({card,opts}){
   if(!card) return null;
   const {spell,stats,size,statSize,lines,leading,top}=card;
@@ -2527,9 +2536,13 @@ function CardPreview({card,opts}){
       return [label(name,center,offset+header.label,CARD_POINTS.label*point,{textAnchor:'middle',fontStyle:'italic'},name),
         label(value,center,offset+header.value,statSize*point,{textAnchor:'middle',fontWeight:700},name+'Value')];
     }),
-    lines.map(({text,baseline,style},index)=>label(text,0.1,baseline,size*1.25,{
-      fontStyle:style==='italic'?'italic':'normal',fontWeight:style==='bold'?700:400,
-      fill:style==='normal'?'#241a10':'#5a4123'},'line'+index)),notes);
+    lines.map(({text,baseline,style},index)=>{
+      const width=pdfLineWidth(text,style,size,opts);
+      return label(text,0.1,baseline,size*point,{
+        fontStyle:style==='italic'?'italic':'normal',fontWeight:style==='bold'?700:400,
+        fill:style==='normal'?'#241a10':'#5a4123',
+        ...(width?{textLength:width*PX,lengthAdjust:'spacingAndGlyphs'}:{})},'line'+index);
+    }),notes);
 }
 
 function CardBackPreview({cls,opts}){
