@@ -170,23 +170,47 @@ function sanitizeHomebrewSpell(raw){
     isHomebrew:true
   };
 }
+// Hand a file to the user. In the Android/iOS app, browser downloads and web sharing
+// don't exist, so the file is written to the app's cache and opened in the native share sheet.
+function blobToBase64(blob){
+  return new Promise((resolve,reject)=>{
+    const r=new FileReader();
+    r.onload=()=>resolve(String(r.result).split(',')[1]);
+    r.onerror=()=>reject(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+function nativeFilePlugins(){
+  const cap=window.Capacitor;
+  if(!cap||typeof cap.isNativePlatform!=='function'||!cap.isNativePlatform()) return null;
+  const {Filesystem,Share}=cap.Plugins||{};
+  return Filesystem&&Share?{Filesystem,Share}:null;
+}
+async function saveOrShareFile(blob,fileName,title){
+  const native=nativeFilePlugins();
+  if(native){
+    const written=await native.Filesystem.writeFile({path:fileName,data:await blobToBase64(blob),directory:'CACHE'});
+    try{ await native.Share.share({title,files:[written.uri]}); }
+    catch(e){ if(!/cancel/i.test(String(e&&e.message||e))) throw e; }
+    return;
+  }
+  const file=new File([blob],fileName,{type:blob.type});
+  // Phones: the share sheet (Save to Files, AirDrop, email...). Desktop: a normal download.
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})&&/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){
+      await navigator.share({files:[file],title});
+      return;
+    }
+  }catch(e){ if(e&&e.name==='AbortError') return; }
+  downloadBlob(blob,fileName);
+}
 async function exportHomebrewFile(spells){
   const clean=spells.map(sanitizeHomebrewSpell).filter(Boolean);
   const payload={type:HB_FILE_TYPE,version:1,exportedAt:new Date().toISOString(),spells:clean};
   const json=JSON.stringify(payload,null,2);
   const fileName=`valiant-homebrew-${new Date().toISOString().slice(0,10)}.json`;
-  // Phones: use the share sheet (Save to Files, AirDrop, email...). Desktop: normal download.
-  try{
-    const file=new File([json],fileName,{type:'application/json'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})&&/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){
-      await navigator.share({files:[file],title:'Homebrew Spells'});
-      return;
-    }
-  }catch(e){ if(e&&e.name==='AbortError') return; }
-  const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
-  const a=document.createElement('a');
-  a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  try{ await saveOrShareFile(new Blob([json],{type:'application/json'}),fileName,'Homebrew Spells'); }
+  catch(e){ alert('Export failed: '+(e&&e.message||e)); }
 }
 function parseHomebrewFile(text){
   let data;
@@ -2669,11 +2693,8 @@ function PrintCardsModal({ onClose }) {
   };
   const sharePdf=async()=>{
     if(!pdfReady) return;
-    const file=new File([pdfReady.blob],pdfReady.fileName,{type:'application/pdf'});
-    try{
-      if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:'Spell Cards'}); return; }
-    }catch(e){ if(e&&e.name==='AbortError') return; }
-    downloadBlob(pdfReady.blob,pdfReady.fileName);
+    try{ await saveOrShareFile(pdfReady.blob,pdfReady.fileName,'Spell Cards'); }
+    catch(e){ alert('Sharing failed: '+(e&&e.message||e)); }
   };
 
   // ── styles
