@@ -1,0 +1,32 @@
+{
+  "name": "valiant-spell-tracker",
+  "version": "1.0.0",
+  "description": "Private testing repo for Valiant Spell Tracker (unofficial ToV tool)",
+  "private": true,
+  "scripts": {
+    "www": "node scripts/prepare-www.js",
+    "cap:sync": "node scripts/prepare-www.js && npx cap sync android",
+    "android:debug": "npm run cap:sync && android\\gradlew.bat -p android assembleDebug"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ChristianHouser/valiant-spell-tracker.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/ChristianHouser/valiant-spell-tracker/issues"
+  },
+  "homepage": "https://github.com/ChristianHouser/valiant-spell-tracker#readme",
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/cli": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/preferences": "9.0.2",
+    "@capacitor/share": "^9.0.2"
+  }
+}

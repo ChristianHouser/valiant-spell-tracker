@@ -1,0 +1,9 @@
+{
+  "appId": "com.christianhouser.valiant",
+  "appName": "Valiant",
+  "webDir": "www",
+  "backgroundColor": "#0f0f13",
+  "server": {
+    "androidScheme": "https"
+  }
+}
