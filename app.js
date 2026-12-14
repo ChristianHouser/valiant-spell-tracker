@@ -1751,6 +1751,20 @@ function AccountSection({section}) {
   const {user,ready}=useAuth();
   const [busy,setBusy]=useState(false);
   const signOut=async()=>{ const auth=fbAuth(); if(auth) await auth.signOut(); };
+  const [verified,setVerified]=useState(false);
+  const [verifyNote,setVerifyNote]=useState('');
+  const needsVerify=!!(user&&!user.emailVerified&&!verified&&(user.providerData||[]).some(pd=>pd&&pd.providerId==='password'));
+  const resendVerification=async()=>{
+    if(!user||busy) return;
+    setBusy(true); setVerifyNote('');
+    try{
+      await user.reload();
+      if(user.emailVerified){ setVerified(true); return; }
+      await user.sendEmailVerification();
+      setVerifyNote('Sent to '+user.email+'. Check your spam folder too.');
+    }catch(e){ setVerifyNote(authErrorMessage(e)); }
+    finally{ setBusy(false); }
+  };
   const deleteAccount=async()=>{
     if(!user||busy) return;
     if(!window.confirm('Delete your Valiant account? This cannot be undone. Characters and homebrew saved on this device are kept.')) return;
@@ -1768,6 +1782,8 @@ function AccountSection({section}) {
       React.createElement('span',null,user.displayName||user.email||'Signed in',
         React.createElement('small',null,[user.displayName&&user.email,isPro?'Pro member':'Free plan'].filter(Boolean).join(' · ')),
         isPro&&React.createElement('small',null,'Cloud sync is coming soon. Your data is saved on this device.'))));
+    if(needsVerify) rows.push(React.createElement(SettingsAction,{key:'verify',icon:'contact',label:'Verify your email',disabled:busy,
+      description:verifyNote||'We emailed you a link (check spam too). Tap to resend, or tap after verifying.',onClick:resendVerification}));
     rows.push(React.createElement(SettingsAction,{key:'out',icon:'signout',label:'Sign Out',onClick:signOut}));
     rows.push(React.createElement(SettingsAction,{key:'del',icon:'trash',label:busy?'Deleting…':'Delete Account',
       description:'Permanently remove your account.',onClick:deleteAccount,disabled:busy}));
