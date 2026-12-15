@@ -296,7 +296,7 @@ function useFiltered(search, rawFilters, isProOverride) {
   const pool = useSpellPool();
   return useMemo(() => {
     let s = pool;
-    if (search.trim()) { const q=search.toLowerCase(); s=s.filter(x=>x.name.toLowerCase().includes(q)||(x.description||'').toLowerCase().includes(q)); }
+    if (search.trim()) { const q=search.trim().toLowerCase(); s=s.filter(x=>x.name.toLowerCase().includes(q)); }
     if (selTrad&&selTrad.length) s=s.filter(x=>selTrad.some(t=>x.traditions.includes(t)));
     if (selLevel&&selLevel.length) s=s.filter(x=>selLevel.some(l=>x.level===(l==='Cantrip'?0:parseInt(l))));
     if (selSchool&&selSchool.length) s=s.filter(x=>selSchool.includes(x.school));
@@ -2993,7 +2993,7 @@ const TUTORIAL_STEPS = [
   {
     icon:'spells', title:'Find a spell',
     tips:[
-      ['Spells', 'Search by name or description. Use the eye beside a circle to hide or show its spells in just that list.', 'hide'],
+      ['Spells', 'Search by spell name. Use the eye beside a circle to hide or show its spells in just that list.', 'hide'],
       ['Filters', 'Open the funnel or use the sidebar. Try combining Class and Circle, then choose Clear all to reset the filters.', 'filter'],
       ['Spell details', 'Open a spell to see its casting time, range, components, duration and full description. Look for R on ritual spells.']
     ]
