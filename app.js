@@ -1686,7 +1686,7 @@ function SettingsAction({icon,label,description,href,onClick,disabled}) {
 // Accounts exist so Pro can back up and sync (sync comes in a later step).
 const FIREBASE_CONFIG={
   apiKey:"AIzaSyDy-Im2DBnfLuAcma_bf8GYTQHpwzGO2Wg",
-  authDomain:"valiant-spell-tracker-8f1b0.firebaseapp.com",
+  authDomain:"auth.housergames.com",
   projectId:"valiant-spell-tracker-8f1b0",
   storageBucket:"valiant-spell-tracker-8f1b0.firebasestorage.app",
   messagingSenderId:"977259108400",
