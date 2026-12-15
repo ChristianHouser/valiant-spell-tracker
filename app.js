@@ -1728,10 +1728,41 @@ function authErrorMessage(e){
     'auth/user-disabled':'This account has been disabled. Contact support.',
     'auth/account-exists-with-different-credential':'This email already uses a different sign-in method. Try email and password.',
     'auth/requires-recent-login':'For security, sign out, sign back in, then try again.',
-    'auth/operation-not-allowed':"This sign-in method isn't turned on yet."
+    'auth/operation-not-allowed':"This sign-in method isn't turned on yet.",
+    'auth/expired-action-code':'This reset link has expired. Request a new one from Sign In → Forgot password.',
+    'auth/invalid-action-code':'This reset link was already used or is invalid. Request a new one from Sign In → Forgot password.'
   };
   return map[code]||('Something went wrong. '+((e&&e.message)||'Please try again.'));
 }
+// After a password reset, Firebase's page shows a Continue button back to the app.
+function authActionSettings(){
+  const url=isNativeApp()?APP_SHARE_URL:(location.origin+location.pathname);
+  return {url,handleCodeInApp:false};
+}
+function readResetLink(){
+  try{
+    const q=new URLSearchParams(location.search);
+    return q.get('mode')==='resetPassword'&&q.get('oobCode')||null;
+  }catch{ return null; }
+}
+const AUTH_FONT='Inter,sans-serif';
+const AUTH_INPUT_STYLE={display:'block',width:'100%',boxSizing:'border-box',marginTop:'6px',padding:'11px 12px',background:'var(--bg3)',color:'var(--text)',fontSize:'16px',fontFamily:AUTH_FONT,border:'1px solid var(--border2)',borderRadius:'10px'};
+function authField(label,props,reveal){
+  const input=React.createElement('input',{...props,required:true,
+    type:reveal?(reveal.shown?'text':'password'):props.type,
+    style:reveal?{...AUTH_INPUT_STYLE,paddingRight:'46px'}:AUTH_INPUT_STYLE});
+  return React.createElement('label',{style:{display:'block',fontSize:'13px',fontWeight:600,color:'var(--text2)'}},label,
+    reveal?React.createElement('div',{style:{position:'relative'}},input,
+      React.createElement('button',{type:'button',onClick:e=>{e.preventDefault();reveal.toggle();},
+        'aria-label':reveal.shown?'Hide password':'Show password','aria-pressed':reveal.shown,
+        style:{position:'absolute',right:'4px',top:0,bottom:0,width:'38px',display:'flex',alignItems:'center',justifyContent:'center',background:'none',border:0,color:'var(--text3)',cursor:'pointer',padding:0}},
+        appIcon(reveal.shown?'hide':'show',20))):input);
+}
+function authButton(label,busy,props){
+  return React.createElement('button',{type:'submit',disabled:busy,...props,
+    style:{width:'100%',marginTop:'4px',padding:'13px',borderRadius:'10px',border:'1px solid var(--accent)',background:'var(--accent)',color:'var(--bg2)',fontSize:'15px',fontWeight:700,fontFamily:AUTH_FONT,cursor:busy?'default':'pointer',opacity:busy?0.7:1}},label);
+}
+
 async function signInWithGoogle(){
   const auth=fbAuth();
   if(!auth) throw {code:'auth/network-request-failed'};
@@ -1804,8 +1835,10 @@ function SignInModal({onClose}){
   const [confirm,setConfirm]=useState('');
   const [notice,setNotice]=useState(null);
   const [busy,setBusy]=useState(false);
+  const [showPw,setShowPw]=useState(false);
   useEffect(()=>pushBack(onClose),[]);
   const creating=mode==='create';
+  const reveal={shown:showPw,toggle:()=>setShowPw(v=>!v)};
   const switchMode=()=>{ setMode(creating?'signin':'create'); setConfirm(''); setNotice(null); };
   const run=async fn=>{
     if(busy) return;
@@ -1832,15 +1865,13 @@ function SignInModal({onClose}){
   const apple=()=>setNotice({error:false,text:'Sign in with Apple is coming with the iPhone app.'});
   const forgot=()=>run(async()=>{
     if(!email.trim()) throw {code:'auth/missing-email'};
-    await auth().sendPasswordResetEmail(email.trim());
+    await auth().sendPasswordResetEmail(email.trim(),authActionSettings());
     setNotice({error:false,text:'If an account exists for that email, a password reset link is on its way.'});
   });
   const font='Inter,sans-serif';
   const provider=(label,onClick)=>React.createElement('button',{type:'button',onClick,disabled:busy,
     style:{width:'100%',padding:'12px',borderRadius:'10px',border:'1px solid var(--border2)',background:'var(--bg3)',color:'var(--text)',fontSize:'15px',fontWeight:600,fontFamily:font,cursor:busy?'default':'pointer',opacity:busy?0.6:1}},label);
-  const field=(label,props)=>React.createElement('label',{style:{display:'block',fontSize:'13px',fontWeight:600,color:'var(--text2)'}},label,
-    React.createElement('input',{...props,required:true,disabled:busy,
-      style:{display:'block',width:'100%',boxSizing:'border-box',marginTop:'6px',padding:'11px 12px',background:'var(--bg3)',color:'var(--text)',fontSize:'16px',fontFamily:font,border:'1px solid var(--border2)',borderRadius:'10px'}}));
+  const field=(label,props,rv)=>authField(label,{...props,disabled:busy},rv);
   const link=(text,onClick)=>React.createElement('button',{type:'button',onClick,disabled:busy,
     style:{background:'none',border:0,padding:'4px',color:'var(--accent)',fontSize:'14px',fontWeight:600,fontFamily:font,cursor:'pointer'}},text);
   return React.createElement('div',{onClick:onClose,style:{position:'fixed',inset:0,zIndex:9000,background:'rgba(0,0,0,0.7)',display:'flex',alignItems:'flex-end',justifyContent:'center'}},
@@ -1858,11 +1889,9 @@ function SignInModal({onClose}){
         React.createElement('span',{style:{flex:1,height:'1px',background:'var(--border2)'}})),
       React.createElement('form',{onSubmit:submit,style:{display:'flex',flexDirection:'column',gap:'12px'}},
         field('Email',{type:'email',autoComplete:'email',value:email,onChange:e=>setEmail(e.target.value)}),
-        field('Password',{type:'password',autoComplete:creating?'new-password':'current-password',minLength:creating?6:undefined,value:password,onChange:e=>setPassword(e.target.value)}),
-        creating&&field('Confirm password',{type:'password',autoComplete:'new-password',value:confirm,onChange:e=>setConfirm(e.target.value)}),
-        React.createElement('button',{type:'submit',disabled:busy,
-          style:{width:'100%',marginTop:'4px',padding:'13px',borderRadius:'10px',border:'1px solid var(--accent)',background:'var(--accent)',color:'var(--bg2)',fontSize:'15px',fontWeight:700,fontFamily:font,cursor:busy?'default':'pointer',opacity:busy?0.7:1}},
-          busy?'Please wait…':(creating?'Create Account':'Sign In'))
+        field('Password',{type:'password',autoComplete:creating?'new-password':'current-password',minLength:creating?6:undefined,value:password,onChange:e=>setPassword(e.target.value)},reveal),
+        creating&&field('Confirm password',{type:'password',autoComplete:'new-password',value:confirm,onChange:e=>setConfirm(e.target.value)},reveal),
+        authButton(busy?'Please wait…':(creating?'Create Account':'Sign In'),busy)
       ),
       notice&&React.createElement('div',{role:notice.error?'alert':'status',style:{marginTop:'12px',fontSize:'13px',color:notice.error?'#c04040':'var(--text2)',textAlign:'center',lineHeight:1.5}},notice.text),
       React.createElement('div',{style:{textAlign:'center',marginTop:'10px'}},
@@ -1872,6 +1901,55 @@ function SignInModal({onClose}){
         link(creating?'Sign in':'Create one',switchMode))
     )
   );
+}
+
+// Opened from the password reset email. Asks for the new password twice.
+function ResetPasswordModal({code,onClose}){
+  const [email,setEmail]=useState(null);
+  const [password,setPassword]=useState('');
+  const [confirm,setConfirm]=useState('');
+  const [showPw,setShowPw]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [done,setDone]=useState(false);
+  const [error,setError]=useState('');
+  const [linkBad,setLinkBad]=useState(false);
+  useEffect(()=>pushBack(onClose),[]);
+  useEffect(()=>{
+    const auth=fbAuth();
+    if(!auth){ setError(authErrorMessage({code:'auth/network-request-failed'})); return; }
+    auth.verifyPasswordResetCode(code).then(setEmail).catch(e=>{ setLinkBad(true); setError(authErrorMessage(e)); });
+  },[code]);
+  const reveal={shown:showPw,toggle:()=>setShowPw(v=>!v)};
+  const submit=async e=>{
+    e.preventDefault();
+    if(busy) return;
+    if(password!==confirm){ setError("Passwords don't match."); return; }
+    setBusy(true); setError('');
+    try{
+      const auth=fbAuth();
+      await auth.confirmPasswordReset(code,password);
+      try{ await auth.signInWithEmailAndPassword(email,password); }catch{}
+      setDone(true);
+    }catch(err){ setError(authErrorMessage(err)); if(err&&/action-code/.test(err.code||'')) setLinkBad(true); }
+    finally{ setBusy(false); }
+  };
+  const title=React.createElement('div',{style:{fontFamily:"'Cinzel',serif",fontSize:'22px',fontWeight:600,color:'var(--text)',textAlign:'center'}},done?'Password Updated':'Reset Password');
+  const sub=text=>React.createElement('div',{style:{fontSize:'14px',color:'var(--text2)',textAlign:'center',margin:'8px 0 18px',lineHeight:1.5}},text);
+  let body;
+  if(done) body=[sub("You're all set and signed in."),React.createElement('form',{key:'f',onSubmit:e=>{e.preventDefault();onClose();}},authButton('Done',false))];
+  else if(linkBad) body=[sub(error),React.createElement('form',{key:'f',onSubmit:e=>{e.preventDefault();onClose();}},authButton('Close',false))];
+  else if(!email) body=[sub(error||'Checking your link…')];
+  else body=[sub(['Choose a new password for ',React.createElement('strong',{key:'e'},email),'.']),
+    React.createElement('form',{key:'f',onSubmit:submit,style:{display:'flex',flexDirection:'column',gap:'12px'}},
+      authField('New password',{type:'password',autoComplete:'new-password',minLength:6,value:password,disabled:busy,onChange:e=>setPassword(e.target.value)},reveal),
+      authField('Confirm new password',{type:'password',autoComplete:'new-password',value:confirm,disabled:busy,onChange:e=>setConfirm(e.target.value)},reveal),
+      authButton(busy?'Please wait…':'Save New Password',busy)),
+    error&&React.createElement('div',{key:'err',role:'alert',style:{marginTop:'12px',fontSize:'13px',color:'#c04040',textAlign:'center',lineHeight:1.5}},error)];
+  return React.createElement('div',{style:{position:'fixed',inset:0,zIndex:10000,background:'rgba(0,0,0,0.7)',display:'flex',alignItems:'flex-end',justifyContent:'center'}},
+    React.createElement('div',{role:'dialog','aria-modal':'true','aria-label':'Reset Password',
+      style:{width:'100%',maxWidth:'480px',background:'var(--bg2)',borderRadius:'20px 20px 0 0',padding:'24px 24px calc(24px + env(safe-area-inset-bottom, 0px))',maxHeight:'90vh',overflowY:'auto',border:'1px solid var(--border2)',boxSizing:'border-box'}},
+      React.createElement('div',{style:{width:'36px',height:'4px',background:'var(--border2)',borderRadius:'2px',margin:'0 auto 18px'}}),
+      title,...body));
 }
 
 function SettingsPage({themeMode,setThemeMode,onShowAbout,onShowTutorial,desktop=false}) {
@@ -3429,7 +3507,7 @@ function App() {
   },[]);
   const setThemeMode=mode=>{ setThemeModeState(mode); saveThemeMode(mode); };
   const dark=themeMode==='system'?systemDark:themeMode==='dark';
-  const [showSplash,setShowSplash]=useState(true);
+  const [showSplash,setShowSplash]=useState(()=>!readResetLink());
   const [showTutorial,setShowTutorial]=useState(false);
   const [showPrint,setShowPrint]=useState(false);
   const [search,setSearch]=useState('');
@@ -3443,6 +3521,8 @@ function App() {
   const [launchOffer,setLaunchOffer]=useState(false);
   const dismissSplash=()=>{ setShowSplash(false); if(!isPro&&!loadHideLaunchOffer()) setLaunchOffer(true); };
   const [showSignIn,setShowSignIn]=useState(false);
+  const [resetCode,setResetCode]=useState(readResetLink);
+  useEffect(()=>{ if(resetCode){ try{ history.replaceState(history.state,'',location.pathname); }catch{} } },[]);
   const pro=useMemo(()=>({isPro,devMode,openPaywall:r=>setPaywallReason(r||''),openSignIn:()=>setShowSignIn(true),setDevPro:v=>{setIsPro(v);saveDevPro(v);}}),[isPro,devMode]);
   useEffect(()=>{ document.body.classList.toggle('light',!dark); document.documentElement.style.colorScheme=dark?'dark':'light'; },[dark]);
   const filtered=useFiltered(search,filters,isPro);
@@ -3464,7 +3544,8 @@ function App() {
     showHomebrew&&React.createElement(HomebrewPage,{onClose:()=>setShowHomebrew(false)}),
     paywallReason!==null&&React.createElement(PaywallModal,{reason:paywallReason,onClose:()=>setPaywallReason(null)}),
     launchOffer&&paywallReason===null&&React.createElement(PaywallModal,{launch:true,onClose:()=>setLaunchOffer(false)}),
-    showSignIn&&React.createElement(SignInModal,{onClose:()=>setShowSignIn(false)})
+    showSignIn&&React.createElement(SignInModal,{onClose:()=>setShowSignIn(false)}),
+    resetCode&&React.createElement(ResetPasswordModal,{code:resetCode,onClose:()=>setResetCode(null)})
   )));
 }
 
