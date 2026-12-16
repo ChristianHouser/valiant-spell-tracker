@@ -1710,6 +1710,14 @@ function useAuthState(){
   },[]);
   return state;
 }
+function isAndroidApp(){ const cap=window.Capacitor; return isNativeApp()&&typeof cap.getPlatform==='function'&&cap.getPlatform()==='android'; }
+// Opens the Play Store page so people can rate the app. (Google asks apps not to trigger
+// the in-app review popup from a button, since it may silently not appear.)
+async function openStoreReview(){
+  const plugin=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.AppReview;
+  try{ if(plugin){ await plugin.openAppStore(); return; } }catch{}
+  window.open('https://play.google.com/store/apps/details?id=com.christianhouser.valiant','_blank');
+}
 function isNativeApp(){ const cap=window.Capacitor; return !!(cap&&typeof cap.isNativePlatform==='function'&&cap.isNativePlatform()); }
 function authErrorMessage(e){
   const code=(e&&e.code)||'';
@@ -1987,8 +1995,8 @@ function SettingsPage({themeMode,setThemeMode,onShowAbout,onShowTutorial,desktop
     React.createElement(SettingsAction,{icon:'tutorial',label:'Tutorial',description:'How to use this app',onClick:onShowTutorial}),
     React.createElement(SettingsAction,{icon:'contact',label:'Contact Developer',description:SUPPORT_EMAIL,href:'mailto:'+SUPPORT_EMAIL+'?subject=Valiant%20Spell%20Tracker'}),
     section('Community'),
-    React.createElement(SettingsAction,{
-      icon:'rate',label:'Cast Your Verdict',disabled:true,
+    isAndroidApp()&&React.createElement(SettingsAction,{
+      icon:'rate',label:'Cast Your Verdict',onClick:openStoreReview,
       description:React.createElement('em',null,'From Fireball to Mass Healing Word, every review matters.')
     }),
     React.createElement(SettingsAction,{icon:'share',label:'Share with Friends',onClick:shareApp}),
