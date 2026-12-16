@@ -1134,8 +1134,9 @@ function CharacterDetail({character, onBack, onUpdate}) {
     React.createElement('div',{style:{fontSize:'13px',fontWeight:700,color:'#fff'}},label,sub&&React.createElement('span',{style:{fontWeight:400,color:'rgba(255,255,255,0.65)',marginLeft:'4px'}},sub)),
     React.createElement('div',{style:{display:'flex',gap:'6px'}},
       Array.from({length:max},(_,i)=>React.createElement('button',{key:i,type:'button','aria-label':`${label} use ${i+1} ${i<used?'(used)':'(available)'}`,
-        onClick:()=>{const v=i<used?i:i+1;setUsed(v);saveRef.current({[key]:v});},
-        style:{width:'20px',height:'20px',borderRadius:'50%',padding:0,cursor:'pointer',border:'2px solid rgba(255,255,255,0.8)',background:i<used?'transparent':'#fff'}}))
+        // Like spell slots: a tap only spends a use. Refills come from Short rest / Use Long Rest.
+        onClick:()=>{if(used>=max)return;const v=used+1;setUsed(v);saveRef.current({[key]:v});},
+        style:{width:'20px',height:'20px',borderRadius:'50%',padding:0,cursor:used>=max?'default':'pointer',border:'2px solid rgba(255,255,255,0.8)',background:i<used?'transparent':'#fff'}}))
     ),
     React.createElement('div',{style:{fontSize:'12px',color:'rgba(255,255,255,0.65)'}},`${max-used}/${max} left`)
   );
