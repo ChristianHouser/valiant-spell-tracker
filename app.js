@@ -2076,10 +2076,20 @@ function MobileApp({dark,themeMode,setThemeMode,search,setSearch,filters,setFilt
 
   useEffect(()=>{ document.body.style.overflow=selected?'hidden':''; return ()=>{document.body.style.overflow=''}; },[selected]);
 
+  // Shrink the title just enough to fit beside the spell count (phones with larger text).
+  const logoRef=useRef(null);
+  useEffect(()=>{
+    const el=logoRef.current; if(!el) return;
+    const fit=()=>{ let size=17; el.style.fontSize=size+'px'; while(el.scrollWidth>el.clientWidth+1&&size>11){ size-=0.5; el.style.fontSize=size+'px'; } };
+    fit();
+    window.addEventListener('resize',fit);
+    if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fit);
+    return ()=>window.removeEventListener('resize',fit);
+  },[tab,filtered.length,spellPool.length]);
   return React.createElement('div',{className:'mobile-layout'},
     React.createElement('header',{className:'m-header'},
-      React.createElement('div',{className:'logo'},'Valiant Spell Tracker',React.createElement('small',null,'')),
-      tab==='spells'&&React.createElement('span',{style:{fontSize:'12px',color:'var(--text3)'}},`${filtered.length} / ${spellPool.length}`),
+      React.createElement('div',{className:'logo',ref:logoRef},'Valiant Spell Tracker',React.createElement('small',null,'')),
+      tab==='spells'&&React.createElement('span',{style:{fontSize:'12px',color:'var(--text3)',whiteSpace:'nowrap',flexShrink:0}},`${filtered.length} / ${spellPool.length}`),
       tab==='spells'&&React.createElement('div',{className:'filter-badge-wrap'},
         React.createElement('button',{className:'icon-btn','aria-label':'Filters',onClick:()=>setFilterOpen(o=>!o)},
           appIcon('filter',18,2)
