@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Valiant Spell Tracker</title>
+<style>
+@font-face { font-family: 'Inter'; font-weight: 400; font-display: swap; src: url(fonts/inter-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Inter'; font-weight: 600; font-display: swap; src: url(fonts/inter-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Inter'; font-weight: 700; font-display: swap; src: url(fonts/inter-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Cinzel'; font-weight: 600; font-display: swap; src: url(fonts/cinzel-latin-600-normal.woff2) format('woff2'); }
+:root {
+  color-scheme: dark;
+  --bg: #0f0f13; --bg2: #17171f; --bg3: #1e1e2a;
+  --border: rgba(255,255,255,0.07); --border2: rgba(255,255,255,0.14);
+  --text: #e8e6f0; --text2: #9b98b0;
+  --accent: #c89b4a; --accent2: #ba9049; --danger: #e07a6a; --ok: #5daa6f;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f2f0eb; --bg2: #ffffff; --bg3: #eae8e3;
+    --border: rgba(0,0,0,0.07); --border2: rgba(0,0,0,0.13);
+    --text: #1a1820; --text2: #5a5870;
+    --accent: #8a6020; --accent2: #6a4810; --danger: #b0402e; --ok: #2a7a40;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font-family: Inter, system-ui, sans-serif; min-height: 100dvh; display: flex; align-items: flex-start; justify-content: center; padding: 48px 16px; }
+.card { width: 100%; max-width: 400px; background: var(--bg2); border: 1px solid var(--border2); border-radius: 14px; padding: 28px 22px; }
+.brand { font-family: Cinzel, Georgia, serif; font-weight: 600; color: var(--accent); letter-spacing: .04em; font-size: 15px; text-align: center; margin: 0 0 18px; }
+h1 { font-size: 20px; font-weight: 700; margin: 0 0 8px; text-align: center; }
+p { color: var(--text2); font-size: 14px; line-height: 1.5; margin: 0 0 16px; text-align: center; }
+p strong { color: var(--text); font-weight: 600; word-break: break-all; }
+label { display: block; font-size: 13px; font-weight: 600; color: var(--text2); margin: 0 0 14px; }
+.field { position: relative; margin-top: 6px; }
+input { display: block; width: 100%; padding: 11px 46px 11px 12px; background: var(--bg3); color: var(--text); font: 16px Inter, system-ui, sans-serif; border: 1px solid var(--border2); border-radius: 10px; }
+input:focus { outline: none; border-color: var(--accent2); }
+.eye { position: absolute; right: 4px; top: 0; bottom: 0; width: 38px; display: flex; align-items: center; justify-content: center; background: none; border: 0; color: var(--text2); cursor: pointer; padding: 0; }
+.eye svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.btn { display: block; width: 100%; margin-top: 4px; padding: 13px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--bg2); font: 700 15px Inter, system-ui, sans-serif; cursor: pointer; text-align: center; text-decoration: none; }
+.btn[disabled] { opacity: .7; cursor: default; }
+.btn.ghost { background: transparent; color: var(--accent); margin-top: 10px; }
+.msg { font-size: 13px; margin: -4px 0 12px; text-align: left; min-height: 0; }
+.msg.err { color: var(--danger); }
+.icon { display: flex; justify-content: center; margin-bottom: 10px; }
+.icon svg { width: 40px; height: 40px; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.icon.ok svg { stroke: var(--ok); }
+.icon.bad svg { stroke: var(--danger); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main class="card" aria-live="polite">
+  <div class="brand">VALIANT SPELL TRACKER</div>
+  <div id="view"><p>Checking your link…</p></div>
+</main>
+
+<template id="t-reset">
+  <h1>Choose a New Password</h1>
+  <p>For <strong data-email></strong></p>
+  <form novalidate>
+    <label>New password
+      <div class="field"><input type="password" name="pw" autocomplete="new-password" minlength="6" required><button type="button" class="eye" aria-label="Show password" aria-pressed="false"></button></div>
+    </label>
+    <label>Confirm new password
+      <div class="field"><input type="password" name="pw2" autocomplete="new-password" minlength="6" required><button type="button" class="eye" aria-label="Show password" aria-pressed="false"></button></div>
+    </label>
+    <div class="msg err" data-msg hidden></div>
+    <button class="btn" type="submit">Save Password</button>
+  </form>
+</template>
+
+<script src="vendor/firebase-app-compat.js"></script>
+<script src="vendor/firebase-auth-compat.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CONFIG = { apiKey: 'AIzaSyDy-Im2DBnfLuAcma_bf8GYTQHpwzGO2Wg', authDomain: 'auth.housergames.com', projectId: 'valiant-spell-tracker-8f1b0' };
+  var APP_URL = 'https://christianhouser.github.io/valiant-spell-tracker/';
+  // Only send people back to our own sites, never to an address someone slipped into the link.
+  var SAFE_HOSTS = ['christianhouser.github.io', 'housergames.com', 'auth.housergames.com', 'www.housergames.com'];
+
+  var ICON_SHOW = '<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var ICON_HIDE = '<svg viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><path d="M1 1L23 23"/></svg>';
+  var ICON_OK = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>';
+  var ICON_BAD = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 7v6M12 16.5v.5"/></svg>';
+
+  var view = document.getElementById('view');
+  var q = new URLSearchParams(location.search);
+  var mode = q.get('mode');
+  var code = q.get('oobCode');
+  var continueUrl = safeUrl(q.get('continueUrl')) || APP_URL;
+  // Keep the one-time code out of the address bar and browser history.
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+
+  function safeUrl(u) {
+    if (!u) return null;
+    try { var x = new URL(u); return x.protocol === 'https:' && SAFE_HOSTS.indexOf(x.hostname) !== -1 ? x.href : null; } catch (e) { return null; }
+  }
+
+  function el(tag, attrs, text) {
+    var n = document.createElement(tag);
+    for (var k in attrs || {}) n.setAttribute(k, attrs[k]);
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  // A result screen: icon, heading, message, and a way back to the app.
+  function done(ok, title, message, extra) {
+    view.textContent = '';
+    var ic = el('div', { 'class': 'icon ' + (ok ? 'ok' : 'bad') });
+    ic.innerHTML = ok ? ICON_OK : ICON_BAD;
+    view.appendChild(ic);
+    view.appendChild(el('h1', null, title));
+    var p = el('p');
+    (Array.isArray(message) ? message : [message]).forEach(function (part) {
+      p.appendChild(typeof part === 'string' ? document.createTextNode(part) : el('strong', null, part.b));
+    });
+    view.appendChild(p);
+    if (extra) view.appendChild(extra);
+    view.appendChild(el('a', { 'class': 'btn' + (extra ? ' ghost' : ''), href: continueUrl }, 'Open Valiant Spell Tracker'));
+  }
+
+  function linkError(err) {
+    var c = err && err.code;
+    if (c === 'auth/expired-action-code') return done(false, 'Link Expired', 'This link has expired. Request a new one from the app.');
+    if (c === 'auth/invalid-action-code') return done(false, 'Link Already Used', 'This link was already used or is no longer valid. Request a new one from the app.');
+    if (c === 'auth/user-disabled') return done(false, 'Account Disabled', 'This account has been disabled.');
+    if (c === 'auth/user-not-found') return done(false, 'Account Not Found', 'This account no longer exists.');
+    if (c === 'auth/network-request-failed') return done(false, 'No Connection', 'Check your internet connection and open the link again.');
+    done(false, 'Something Went Wrong', 'We could not complete this request. Try again, or request a new link from the app.');
+  }
+
+  if (!window.firebase || !firebase.auth) return done(false, 'Something Went Wrong', 'This page did not load correctly. Refresh to try again.');
+  firebase.initializeApp(CONFIG);
+  var auth = firebase.auth();
+
+  if (!code) return done(false, 'Invalid Link', 'This link is incomplete. Open it straight from the email, or request a new one from the app.');
+
+  switch (mode) {
+    case 'resetPassword': return resetPassword();
+    case 'verifyEmail':
+      return auth.applyActionCode(code).then(function () {
+        done(true, 'Email Verified', 'Thanks! Your email address is confirmed.');
+      }, linkError);
+    case 'verifyAndChangeEmail':
+      return auth.checkActionCode(code).then(function (info) {
+        return auth.applyActionCode(code).then(function () {
+          done(true, 'Email Updated', ['Your sign-in email is now ', { b: info.data.email || '' }, '.']);
+        });
+      }).catch(linkError);
+    case 'recoverEmail':
+      return auth.checkActionCode(code).then(function (info) {
+        var restored = info.data.email;
+        return auth.applyActionCode(code).then(function () {
+          var btn = el('button', { 'class': 'btn', type: 'button' }, 'Send Password Reset Email');
+          btn.addEventListener('click', function () {
+            btn.disabled = true; btn.textContent = 'Sending…';
+            auth.sendPasswordResetEmail(restored).then(function () {
+              btn.textContent = 'Email Sent';
+            }, function () { btn.disabled = false; btn.textContent = 'Could not send. Try again'; });
+          });
+          done(true, 'Email Restored', ['Your sign-in email was changed back to ', { b: restored }, '. If you did not make that change, reset your password to secure your account.'], btn);
+        });
+      }).catch(linkError);
+    case 'revertSecondFactorAddition':
+      return auth.applyActionCode(code).then(function () {
+        done(true, 'Change Undone', 'The second sign-in step was removed from your account. Reset your password if you did not add it.');
+      }, linkError);
+    default:
+      return done(false, 'Invalid Link', 'This link is not recognized. Request a new one from the app.');
+  }
+
+  function resetPassword() {
+    auth.verifyPasswordResetCode(code).then(function (email) {
+      view.textContent = '';
+      view.appendChild(document.getElementById('t-reset').content.cloneNode(true));
+      view.querySelector('[data-email]').textContent = email;
+      var form = view.querySelector('form');
+      var msg = view.querySelector('[data-msg]');
+      var submit = form.querySelector('[type=submit]');
+      var shown = false;
+      var eyes = form.querySelectorAll('.eye');
+      function paintEyes() {
+        form.pw.type = form.pw2.type = shown ? 'text' : 'password';
+        for (var i = 0; i < eyes.length; i++) {
+          eyes[i].innerHTML = shown ? ICON_HIDE : ICON_SHOW;
+          eyes[i].setAttribute('aria-label', shown ? 'Hide password' : 'Show password');
+          eyes[i].setAttribute('aria-pressed', String(shown));
+        }
+      }
+      for (var i = 0; i < eyes.length; i++) eyes[i].addEventListener('click', function () { shown = !shown; paintEyes(); });
+      paintEyes();
+      function fail(text) { msg.textContent = text; msg.hidden = false; }
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        msg.hidden = true;
+        var pw = form.pw.value, pw2 = form.pw2.value;
+        if (pw.length < 6) return fail('Use at least 6 characters.');
+        if (pw !== pw2) return fail('The passwords do not match.');
+        submit.disabled = true; submit.textContent = 'Saving…';
+        auth.confirmPasswordReset(code, pw).then(function () {
+          done(true, 'Password Updated', ['You can now sign in as ', { b: email }, ' with your new password.']);
+        }, function (err) {
+          submit.disabled = false; submit.textContent = 'Save Password';
+          if (err && err.code === 'auth/weak-password') return fail('That password is too weak. Try a longer one.');
+          if (err && err.code === 'auth/network-request-failed') return fail('No connection. Check your internet and try again.');
+          linkError(err);
+        });
+      });
+      form.pw.focus();
+    }, linkError);
+  }
+})();
+</script>
+</body>
+</html>
