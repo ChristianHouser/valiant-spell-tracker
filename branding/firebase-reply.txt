@@ -1,0 +1,52 @@
+Hi Kary,
+
+Thank you for offering to make these updates. I accidentally submitted two requests for the same issue. Could you consolidate them under case 10513142 and apply the changes just once?
+
+Project ID: valiant-spell-tracker-8f1b0
+Project number: 977259108400
+Action URL: https://auth.housergames.com/action
+
+Please set this URL across all authentication flows and update only the two email templates below. Please keep the other templates unchanged.
+
+Verify your email
+Subject: Verify your email for Valiant Spell Tracker
+Message (HTML):
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#eef1f8" style="background-color:#eef1f8">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:520px;background-color:#ffffff;font-family:Arial,sans-serif">
+<tr><td align="center" bgcolor="#193989" style="padding:26px 12px;background-color:#193989;border-bottom:3px solid #edbd58;color:#ffe296;font:24px Georgia,serif">
+<span style="font-size:34px">&#10022;</span><br>Valiant Spell Tracker</td></tr>
+<tr><td style="padding:28px 26px;color:#21304c;font:16px/1.5 Arial,sans-serif">
+<h1 style="margin:0 0 14px;color:#122961;font: bold 25px Georgia,serif">Verify your email</h1>
+<p style="margin:0 0 22px">Welcome to Valiant Spell Tracker! Confirm your email address to finish setting up your account.</p>
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#ffda78" style="border-radius:6px;background-color:#ffda78">
+<a href="%LINK%" style="display:inline-block;padding:14px 20px;color:#102554;text-decoration:none;font:bold 16px Arial,sans-serif">Verify email</a>
+</td></tr></table>
+<p style="margin:22px 0 0;font-size:14px;color:#495775">If you didn’t create this account, you can ignore this email.</p>
+<p style="margin:24px 0 0;border-top:1px solid #dce2ef;padding-top:16px;color:#193989;font:bold 14px Georgia,serif">Houser Games</p>
+</td></tr></table>
+</td></tr></table>
+
+Reset your password
+Subject: Reset your Valiant Spell Tracker password
+Message (HTML):
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#eef1f8" style="background-color:#eef1f8">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:520px;background-color:#ffffff;font-family:Arial,sans-serif">
+<tr><td align="center" bgcolor="#193989" style="padding:26px 12px;background-color:#193989;border-bottom:3px solid #edbd58;color:#ffe296;font:24px Georgia,serif">
+<span style="font-size:34px">&#10022;</span><br>Valiant Spell Tracker</td></tr>
+<tr><td style="padding:28px 26px;color:#21304c;font:16px/1.5 Arial,sans-serif">
+<h1 style="margin:0 0 14px;color:#122961;font: bold 25px Georgia,serif">Reset your password</h1>
+<p style="margin:0 0 22px">We received a request to reset your Valiant Spell Tracker password. Use the link below to choose a new one.</p>
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#ffda78" style="border-radius:6px;background-color:#ffda78">
+<a href="%LINK%" style="display:inline-block;padding:14px 20px;color:#102554;text-decoration:none;font:bold 16px Arial,sans-serif">Choose a new password</a>
+</td></tr></table>
+<p style="margin:22px 0 0;font-size:14px;color:#495775">If you didn’t request this, you can ignore this email. Your password will stay the same.</p>
+<p style="margin:24px 0 0;border-top:1px solid #dce2ef;padding-top:16px;color:#193989;font:bold 14px Georgia,serif">Houser Games</p>
+</td></tr></table>
+</td></tr></table>
+
+Please let me know when these changes are live so I can test both flows. Thanks again for your help!
+
+Christian Houser
+Houser Games

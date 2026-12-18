@@ -19,6 +19,7 @@ fs.mkdirSync(www, { recursive: true });
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 fs.writeFileSync(path.join(www, 'index.html'), html.replace('viewport-fit=cover', 'viewport-fit=contain'));
 fs.copyFileSync(path.join(root, 'app.js'), path.join(www, 'app.js'));
+fs.copyFileSync(path.join(root, 'icon.png'), path.join(www, 'icon.png'));
 copyDir(path.join(root, 'vendor'), path.join(www, 'vendor'));
 copyDir(path.join(root, 'fonts'), path.join(www, 'fonts'));
 console.log('Copied the app into www/');
