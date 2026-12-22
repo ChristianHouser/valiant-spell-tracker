@@ -1453,7 +1453,7 @@ function CharacterDetail({character, onBack, onUpdate}) {
           filteredKnown.length===0
             ?React.createElement('div',{style:{textAlign:'center',padding:'60px 24px',color:'var(--text3)',fontSize:'15px'}},cdActiveCount>0?'No spells match the active filters.':'No spells known yet. Go to Class tab to add spells.')
             :groupByLevel(filteredKnown).map(g=>React.createElement('div',{key:g.level},
-                React.createElement(LvlHeader,{level:g.level,count:g.spells.length,showCircles:true,visibility:knownCircles,stickyTop:stickyBarH}),
+                React.createElement(LvlHeader,{level:g.level,count:g.spells.length,showCircles:false,visibility:knownCircles,stickyTop:stickyBarH}),
                 !knownCircles.isHidden(g.level)&&g.spells.map(s=>React.createElement(SpellRowFull,{key:s.name,s,
                   btnLabel:'Prepare',
                   btnActive:preparedSpells.includes(s.name),
@@ -3114,7 +3114,7 @@ const TUTORIAL_STEPS = [
   {
     icon:'slots', title:'Spell slots and rests',
     tips:[
-      ['Spend a slot', 'In Known or Prepared, tap the row of circles beside a spell level to enlarge it. Tap again to spend one slot.'],
+      ['Spend a slot', 'In Prepared, tap the row of circles beside a spell level to enlarge it. Tap again to spend one slot.'],
       ['Slots Left', 'Filled circles indicate spent slots. Check the table at the top for the number remaining at each circle.'],
       ['Use Long Rest', 'Choose this to restore slots and class features. When available, Short rest refreshes Pact Magic or Spell Mastery uses.']
     ]
