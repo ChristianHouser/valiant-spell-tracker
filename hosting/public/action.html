@@ -10,40 +10,42 @@
 @font-face { font-family: 'Inter'; font-weight: 400; font-display: swap; src: url(fonts/inter-latin-400-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Inter'; font-weight: 600; font-display: swap; src: url(fonts/inter-latin-600-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Inter'; font-weight: 700; font-display: swap; src: url(fonts/inter-latin-700-normal.woff2) format('woff2'); }
-@font-face { font-family: 'Cinzel'; font-weight: 600; font-display: swap; src: url(fonts/cinzel-latin-600-normal.woff2) format('woff2'); }
+/* Same royal blue and gold as the emails in branding/ */
 :root {
   color-scheme: dark;
-  --bg: #0f0f13; --bg2: #17171f; --bg3: #1e1e2a;
-  --border: rgba(255,255,255,0.07); --border2: rgba(255,255,255,0.14);
-  --text: #e8e6f0; --text2: #9b98b0;
-  --accent: #c89b4a; --accent2: #ba9049; --danger: #e07a6a; --ok: #5daa6f;
+  --bg: #0b1226; --bg2: #131d3a; --bg3: #1c2850;
+  --border2: rgba(255,255,255,0.16);
+  --text: #eaeefa; --text2: #b0bad6; --link: #ffda78;
+  --band: #193989; --band-text: #ffe296; --rule: #edbd58; --gold: #ffda78; --on-gold: #102554;
+  --danger: #f08d7e; --ok: #6cc282;
 }
 @media (prefers-color-scheme: light) {
   :root {
     color-scheme: light;
-    --bg: #f2f0eb; --bg2: #ffffff; --bg3: #eae8e3;
-    --border: rgba(0,0,0,0.07); --border2: rgba(0,0,0,0.13);
-    --text: #1a1820; --text2: #5a5870;
-    --accent: #8a6020; --accent2: #6a4810; --danger: #b0402e; --ok: #2a7a40;
+    --bg: #eef1f8; --bg2: #ffffff; --bg3: #f5f7fc;
+    --border2: #cdd5e6;
+    --text: #122961; --text2: #495775; --link: #193989;
+    --danger: #b0402e; --ok: #2a7a40;
   }
 }
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
 body { font-family: Inter, system-ui, sans-serif; min-height: 100dvh; display: flex; align-items: flex-start; justify-content: center; padding: 48px 16px; }
-.card { width: 100%; max-width: 400px; background: var(--bg2); border: 1px solid var(--border2); border-radius: 14px; padding: 28px 22px; }
-.brand { font-family: Cinzel, Georgia, serif; font-weight: 600; color: var(--accent); letter-spacing: .04em; font-size: 15px; text-align: center; margin: 0 0 18px; }
-h1 { font-size: 20px; font-weight: 700; margin: 0 0 8px; text-align: center; }
+.card { width: 100%; max-width: 400px; background: var(--bg2); border: 1px solid var(--border2); border-radius: 14px; padding: 0 22px 28px; overflow: hidden; }
+.brand { font: 24px Georgia, serif; background: var(--band); color: var(--band-text); border-bottom: 3px solid var(--rule); text-align: center; margin: 0 -22px 26px; padding: 22px 12px; }
+.brand span { display: block; font-size: 34px; line-height: 1.2; }
+h1 { font: bold 25px Georgia, serif; margin: 0 0 8px; text-align: center; }
 p { color: var(--text2); font-size: 14px; line-height: 1.5; margin: 0 0 16px; text-align: center; }
 p strong { color: var(--text); font-weight: 600; word-break: break-all; }
 label { display: block; font-size: 13px; font-weight: 600; color: var(--text2); margin: 0 0 14px; }
 .field { position: relative; margin-top: 6px; }
 input { display: block; width: 100%; padding: 11px 46px 11px 12px; background: var(--bg3); color: var(--text); font: 16px Inter, system-ui, sans-serif; border: 1px solid var(--border2); border-radius: 10px; }
-input:focus { outline: none; border-color: var(--accent2); }
+input:focus { outline: none; border-color: var(--rule); }
 .eye { position: absolute; right: 4px; top: 0; bottom: 0; width: 38px; display: flex; align-items: center; justify-content: center; background: none; border: 0; color: var(--text2); cursor: pointer; padding: 0; }
 .eye svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.btn { display: block; width: 100%; margin-top: 4px; padding: 13px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--bg2); font: 700 15px Inter, system-ui, sans-serif; cursor: pointer; text-align: center; text-decoration: none; }
+.btn { display: block; width: 100%; margin-top: 4px; padding: 13px; border-radius: 10px; border: 1px solid var(--gold); background: var(--gold); color: var(--on-gold); font: 700 15px Inter, system-ui, sans-serif; cursor: pointer; text-align: center; text-decoration: none; }
 .btn[disabled] { opacity: .7; cursor: default; }
-.btn.ghost { background: transparent; color: var(--accent); margin-top: 10px; }
+.btn.ghost { background: transparent; border-color: var(--border2); color: var(--link); margin-top: 10px; }
 .msg { font-size: 13px; margin: -4px 0 12px; text-align: left; min-height: 0; }
 .msg.err { color: var(--danger); }
 .icon { display: flex; justify-content: center; margin-bottom: 10px; }
@@ -55,7 +57,7 @@ input:focus { outline: none; border-color: var(--accent2); }
 </head>
 <body>
 <main class="card" aria-live="polite">
-  <div class="brand">VALIANT SPELL TRACKER</div>
+  <div class="brand"><span aria-hidden="true">&#10022;&#xFE0E;</span>Valiant Spell Tracker</div>
   <div id="view"><p>Checking your link…</p></div>
 </main>
 
