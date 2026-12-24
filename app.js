@@ -59,10 +59,89 @@ function loadDevMode(){
 // The Pro offer shown once per launch to Free users, unless they tick "Don't show this again".
 function loadHideLaunchOffer(){ try{ return localStorage.getItem('tov_hide_pro_offer')==='1'; }catch{ return false; } }
 function saveHideLaunchOffer(v){ try{ if(v) localStorage.setItem('tov_hide_pro_offer','1'); else localStorage.removeItem('tov_hide_pro_offer'); }catch{} }
+// ── When Pro ends ───────────────────────────────────────────────
+// The player picks one character and three homebrew spells to keep. The rest get frozen:true,
+// which an active Pro subscription clears. There is no swapping, but permanently deleting an
+// active one opens its place, which can go to something new or to a frozen one.
+function isFrozen(x,isPro){ return !isPro&&!!x.frozen; }
+function activeCount(list){ return list.filter(x=>!x.frozen).length; }
+function needsActiveChoice(chars,isPro){ return !isPro&&activeCount(chars)>FREE_LIMITS.characters; }
+function needsReplacement(chars,isPro){ return !isPro&&chars.length>0&&activeCount(chars)===0; }
+function needsHomebrewChoice(spells,isPro){ return !isPro&&activeCount(spells)>FREE_LIMITS.homebrew; }
+function thaw({frozen,...rest}){ return rest; }
+function saveCharsAndNotify(next){ saveChars(next); try{ window.dispatchEvent(new Event('tov-characters-changed')); }catch{} return next; }
+function keepOneActive(id){ return saveCharsAndNotify(loadChars().map(c=>c.id===id?thaw(c):{...c,frozen:true})); }
+function keepHomebrewActive(ids){ saveHomebrewSpells(loadHomebrewSpells().map(s=>s.frozen||ids.includes(s.id)?s:{...s,frozen:true})); }
+function unfreezeAll(){
+  const chars=loadChars();
+  if(chars.some(c=>c.frozen)) saveCharsAndNotify(chars.map(thaw));
+  const spells=loadHomebrewSpells();
+  if(spells.some(s=>s.frozen)) saveHomebrewSpells(spells.map(thaw));
+}
+function freezeButton(label,onClick,{primary=false,disabled=false}={}){
+  return React.createElement('button',{type:'button',disabled,onClick,
+    style:{width:'100%',marginTop:'10px',padding:'13px',borderRadius:'10px',border:'1px solid '+(primary?'var(--accent)':'var(--border2)'),background:primary?'var(--accent)':'var(--bg3)',color:primary?'var(--bg2)':'var(--text)',
+      fontSize:'15px',fontWeight:primary?700:600,fontFamily:'Inter,sans-serif',cursor:disabled?'default':'pointer',opacity:disabled?0.5:1}},label);
+}
+// Shared layout for the choices below. items: [{id,name,sub}]; max>1 allows several picks.
+function FreezeChooser({title,intro,note,items,max=1,confirmLabel,onConfirm,children}){
+  const [picks,setPicks]=useState([]);
+  const multi=max>1;
+  const toggle=id=>setPicks(p=>!multi?[id]:p.includes(id)?p.filter(x=>x!==id):p.length<max?[...p,id]:p);
+  const ready=picks.length===max;
+  const text=(t,margin,size)=>React.createElement('p',{style:{fontSize:size,color:'var(--text2)',lineHeight:1.5,textAlign:'center',margin}},t);
+  return React.createElement('div',{style:{padding:'4px 0 16px'}},
+    React.createElement('div',{style:{fontFamily:"'Cinzel',serif",fontSize:'20px',fontWeight:600,color:'var(--text)',textAlign:'center',margin:'8px 0'}},title),
+    text(intro,'0 0 16px','14px'),
+    React.createElement('div',{role:multi?'group':'radiogroup','aria-label':title},
+      items.map(it=>{
+        const on=picks.includes(it.id), full=multi&&!on&&picks.length>=max;
+        return React.createElement('button',{key:it.id,type:'button',role:multi?'checkbox':'radio','aria-checked':on,disabled:full,className:'char-card',onClick:()=>toggle(it.id),
+          style:{width:'100%',textAlign:'left',font:'inherit',color:'inherit',opacity:full?0.5:1,borderColor:on?'var(--accent)':undefined,background:on?'var(--accent-bg)':undefined}},
+          React.createElement('div',{className:'char-info'},
+            React.createElement('div',{className:'char-name'},it.name),
+            it.sub&&React.createElement('div',{className:'char-sub'},it.sub)),
+          React.createElement('span',{'aria-hidden':true,style:{width:'22px',height:'22px',borderRadius:multi?'6px':'50%',flexShrink:0,boxSizing:'border-box',border:on?'7px solid var(--accent)':'2px solid var(--border2)'}}));
+      })),
+    note&&text(note,'14px 0 4px','13px'),
+    freezeButton(confirmLabel(items.filter(it=>picks.includes(it.id))),()=>onConfirm(picks),{primary:true,disabled:!ready}),
+    children
+  );
+}
+const charChoices=chars=>chars.map(c=>({id:c.id,name:c.name,sub:[(c.classes||[]).join(', '),c.totalLevel>0?`Level ${c.totalLevel}`:null].filter(Boolean).join(' · ')}));
+function ChooseActiveCharacter({chars,onChosen}){
+  const {openPaywall}=useEntitlement();
+  return React.createElement(FreezeChooser,{title:'Choose Your Active Character',items:charChoices(chars.filter(c=>!c.frozen)),
+    intro:'Your Pro subscription has ended. A free account includes one character. The others will be frozen until you subscribe again.',
+    note:"You can't switch characters later without Pro. Frozen characters are kept, not deleted.",
+    confirmLabel:([p])=>p?`Keep ${p.name} Active`:'Select a Character',onConfirm:([id])=>onChosen(keepOneActive(id))},
+    freezeButton('Keep All with Pro',()=>openPaywall('frozen')));
+}
+// Shown once the active character has been deleted and only frozen ones are left.
+function ReplaceActiveCharacter({chars,onChosen,onCreate}){
+  const {openPaywall}=useEntitlement();
+  return React.createElement(FreezeChooser,{title:'Choose Your Next Character',items:charChoices(chars),
+    intro:onCreate?'You have no active character. Create a new one, or unfreeze one of these. The rest stay frozen.':'You have no active character. Unfreeze one of these, or create a new one on the Characters tab.',
+    note:"You can't switch characters later without Pro.",
+    confirmLabel:([p])=>p?`Unfreeze ${p.name}`:'Select a Character to Unfreeze',onConfirm:([id])=>onChosen(keepOneActive(id))},
+    onCreate&&freezeButton('Create a New Character',onCreate),
+    freezeButton('Unfreeze All with Pro',()=>openPaywall('frozen')));
+}
+function ChooseActiveHomebrew({spells}){
+  const {openPaywall}=useEntitlement();
+  const max=FREE_LIMITS.homebrew;
+  return React.createElement(FreezeChooser,{title:`Choose ${max} Homebrew Spells`,max,
+    items:spells.filter(s=>!s.frozen).map(s=>({id:s.id,name:s.name||'Unnamed Spell',sub:[s.circle||'Cantrip',s.school].filter(Boolean).join(' · ')})),
+    intro:`Your Pro subscription has ended. A free account includes ${max} homebrew spells. The others will be frozen until you subscribe again.`,
+    note:"You can't switch spells later without Pro. Frozen spells are kept, but your characters can't use them.",
+    confirmLabel:p=>p.length<max?`Select ${max-p.length} More`:`Keep These ${max} Active`,onConfirm:keepHomebrewActive},
+    freezeButton('Keep All with Pro',()=>openPaywall('frozen')));
+}
 function ProBadge(){ return React.createElement('span',{className:'pro-badge'},'Pro'); }
 
 const PAYWALL_REASONS={
   characters:`Free includes ${FREE_LIMITS.characters} character. Pro lets you create as many as you like.`,
+  frozen:`Free includes ${FREE_LIMITS.characters} character and ${FREE_LIMITS.homebrew} homebrew spells. Subscribe to Pro to unfreeze everything.`,
   homebrew:`Free includes ${FREE_LIMITS.homebrew} homebrew spells. Pro removes the limit.`,
   filters:'Saving Throw and Casting Time filters are part of Pro.',
   print:"Custom fonts, text size, and printing a character's spells in one tap are part of Pro."
@@ -132,7 +211,7 @@ function loadHbInList(){ try{ return localStorage.getItem('tov_hb_in_list')==='1
 function saveHbInList(v){ try{ localStorage.setItem('tov_hb_in_list',v?'1':'0'); }catch{} notifyHomebrewChanged(); }
 function notifyHomebrewChanged(){ try{ window.dispatchEvent(new Event('tov-homebrew-changed')); }catch{} }
 function homebrewAsSpells(){ return loadHomebrewSpells().map(s=>({...s,isHomebrew:true,classes:s.classes||[],traditions:s.traditions||[],tags:s.tags||[],saves:s.saves||[],damageTypes:s.damageTypes||[]})); }
-function getSpellPool(){ return loadHbInList()?SPELLS_DATA.concat(homebrewAsSpells()):SPELLS_DATA; }
+function getSpellPool(){ return loadHbInList()?SPELLS_DATA.concat(homebrewAsSpells().filter(s=>!s.frozen)):SPELLS_DATA; }
 function useHomebrewVersion(){
   const [v,setV]=useState(0);
   useEffect(()=>{ const f=()=>setV(x=>x+1); window.addEventListener('tov-homebrew-changed',f); return ()=>window.removeEventListener('tov-homebrew-changed',f); },[]);
@@ -1149,6 +1228,7 @@ function CharacterDetail({character, onBack, onUpdate}) {
 
   // Auto-count prepared spells: exclude cantrips, Cleric always-prepared domain spells, and wizard rote spells
   const autoPreparedCount=preparedObjs.filter(s=>
+      !isFrozen(s,isPro)&&
       s.level>0&&
       !isSubPreparedSpell(s.name)&&
       !isRote(s.name)&&
@@ -1225,8 +1305,20 @@ function CharacterDetail({character, onBack, onUpdate}) {
     );
   }
 
+  // A homebrew spell frozen when Pro ended: visible, removable, not usable
+  function frozenRow(s,onRemove,removeLabel){
+    return React.createElement('div',{className:'spell-row frozen',style:{paddingLeft:'10px'}},
+      React.createElement('div',{className:'spell-info',onClick:()=>openPaywall('frozen'),style:{cursor:'pointer'}},
+        React.createElement('div',{className:'spell-name'},s.name),
+        React.createElement('div',{className:'spell-meta'},[s.school,'Homebrew'].filter(Boolean).join(' · '))),
+      React.createElement('div',{className:'spell-right',style:{gap:'8px',alignItems:'center'}},
+        React.createElement('span',{className:'frozen-tag'},'Frozen'),
+        React.createElement('button',{type:'button','aria-label':removeLabel,title:removeLabel,onClick:onRemove,
+          style:{width:'28px',height:'28px',borderRadius:'50%',background:'transparent',border:'1.5px solid #c04040',color:'#c04040',fontSize:'14px',fontWeight:700,cursor:'pointer',padding:0,lineHeight:1,flexShrink:0}},'×')));
+  }
   // Full spell row matching main SpellRow layout exactly
   function SpellRowFull({s,btnLabel,btnActive,onToggle,onOpen}){
+    if(isFrozen(s,isPro)) return frozenRow(s,()=>toggleKnown(s.name),`Remove ${s.name} from Known`);
     // btnLabel is always the BASE label ('Know' or 'Prepare')
     const label = btnActive ? (btnLabel==='Know' ? 'Known' : 'Prepared') : btnLabel;
     return React.createElement('div',{className:'spell-row',style:{paddingLeft:'10px',alignItems:'flex-start'}},
@@ -1275,6 +1367,7 @@ function CharacterDetail({character, onBack, onUpdate}) {
 
   // Prepared tab row — matches main SpellRow style
   function SpellRowPrepared({s,onOpen}){
+    if(isFrozen(s,isPro)) return frozenRow(s,()=>togglePrepared(s.name),`Remove ${s.name} from Prepared`);
     return React.createElement('div',{className:'spell-row',style:{paddingLeft:'10px',alignItems:'flex-start'}},
       React.createElement('div',{className:'spell-info',onClick:()=>onOpen(s),style:{cursor:'pointer'}},
         React.createElement('div',{className:'spell-name',style:{display:'flex',alignItems:'center',gap:'6px',flexWrap:'wrap'}},
@@ -1491,9 +1584,13 @@ function CharactersPage({isMobile,selectedCharId,setSelectedCharId}) {
   const [charsVersion,setCharsVersion]=useState(0);
   useEffect(()=>{ const f=()=>{ setChars(loadChars()); setCharsVersion(v=>v+1); }; window.addEventListener('tov-characters-changed',f); return ()=>window.removeEventListener('tov-characters-changed',f); },[]);
   const [creating,setCreating]=useState(false);
-  const selectedChar=chars.find(c=>c.id===selectedCharId)||null;
   const {isPro,openPaywall}=useEntitlement();
-  const atCharLimit=!isPro&&chars.length>=FREE_LIMITS.characters;
+  const hbVersion=useHomebrewVersion();
+  const homebrew=useMemo(loadHomebrewSpells,[hbVersion]);
+  const pickOne=needsActiveChoice(chars,isPro), pickNext=needsReplacement(chars,isPro), pickHomebrew=needsHomebrewChoice(homebrew,isPro);
+  const mustChoose=pickOne||pickNext||pickHomebrew;
+  const selectedChar=(!mustChoose&&chars.find(c=>c.id===selectedCharId&&!isFrozen(c,isPro)))||null;
+  const atCharLimit=!isPro&&activeCount(chars)>=FREE_LIMITS.characters;
   const startCreate=()=>atCharLimit?openPaywall('characters'):setCreating(true);
 
   const handleSave=char=>{
@@ -1502,6 +1599,9 @@ function CharactersPage({isMobile,selectedCharId,setSelectedCharId}) {
   };
   const handleDelete=(id,e)=>{
     e.stopPropagation();
+    const gone=chars.find(c=>c.id===id);
+    const opensPlace=gone&&!isFrozen(gone,isPro)&&chars.some(c=>isFrozen(c,isPro));
+    if(!window.confirm(`Delete ${gone?gone.name:'this character'}? This cannot be undone.`+(opensPlace?' You can then create a new character or unfreeze one.':''))) return;
     const next=chars.filter(c=>c.id!==id);
     setChars(next); saveChars(next);
   };
@@ -1514,23 +1614,30 @@ function CharactersPage({isMobile,selectedCharId,setSelectedCharId}) {
   const classOf=c=>[...c.classes.map(cls=>`${cls}${c.levels[cls]>0?` ${c.levels[cls]}`:''}`).join(', ')].join('');
 
   useEffect(()=>{ if(selectedCharId){ return pushBack(()=>setSelectedCharId(null)); } },[!!selectedCharId]);
+  useEffect(()=>{ if(selectedCharId&&!selectedChar) setSelectedCharId(null); },[selectedCharId,!!selectedChar]);
   if (selectedChar) return React.createElement(CharacterDetail,{key:selectedChar.id+':'+charsVersion,character:selectedChar,onBack:()=>setSelectedCharId(null),onUpdate:handleUpdate});
   return React.createElement('div',{className:isMobile?'chars-page':'chars-page-desktop'},
     React.createElement('div',{style:isMobile?{width:'100%'}:{width:'100%',maxWidth:'560px',alignSelf:'center'}},
     React.createElement('div',{className:'chars-header-row'},
       React.createElement('span',{className:'chars-title'},'Characters'),
-      chars.length>0&&React.createElement('button',{className:'add-char-btn',onClick:startCreate},
+      chars.length>0&&!mustChoose&&React.createElement('button',{className:'add-char-btn',onClick:startCreate},
         '+ New Character',atCharLimit&&React.createElement(ProBadge)
       )
     ),
-    chars.length===0
+    pickOne
+      ? React.createElement(ChooseActiveCharacter,{key:'one',chars,onChosen:setChars})
+      : pickHomebrew
+      ? React.createElement(ChooseActiveHomebrew,{key:'hb',spells:homebrew})
+      : pickNext
+      ? React.createElement(ReplaceActiveCharacter,{key:'next',chars,onChosen:setChars,onCreate:startCreate})
+      : chars.length===0
       ? React.createElement('div',{className:'chars-empty'},
           appIcon('characters',48),
           React.createElement('div',{className:'chars-empty-text'},'No characters yet'),
           React.createElement('div',{className:'chars-empty-sub'},'Tap "+ New Character" to create one'),
           React.createElement('button',{className:'add-char-btn',style:{marginTop:'8px'},onClick:startCreate},'+ New Character')
         )
-      : chars.map(c=>React.createElement('div',{key:c.id,className:'char-card',onClick:()=>setSelectedCharId(c.id)},
+      : chars.map(c=>React.createElement('div',{key:c.id,className:`char-card${isFrozen(c,isPro)?' frozen':''}`,onClick:()=>isFrozen(c,isPro)?openPaywall('frozen'):setSelectedCharId(c.id)},
           React.createElement('div',{className:'char-avatar'},c.name.charAt(0).toUpperCase()),
           React.createElement('div',{className:'char-info'},
             React.createElement('div',{className:'char-name'},c.name),
@@ -1538,7 +1645,8 @@ function CharactersPage({isMobile,selectedCharId,setSelectedCharId}) {
               [c.race,classOf(c),c.totalLevel>0?`Level ${c.totalLevel}`:null].filter(Boolean).join(' · ')
             )
           ),
-          React.createElement('button',{
+          isFrozen(c,isPro)&&React.createElement('span',{className:'frozen-tag'},'Frozen'),
+          React.createElement('button',{'aria-label':`Delete ${c.name}`,
             onClick:e=>handleDelete(c.id,e),
             style:{width:'28px',height:'28px',borderRadius:'50%',border:'2px solid var(--border2)',background:'transparent',color:'var(--text3)',cursor:'pointer',fontSize:'14px',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0,transition:'all 0.15s'}
           },'×')
@@ -1553,6 +1661,7 @@ function CharactersPage({isMobile,selectedCharId,setSelectedCharId}) {
 // ── ADD SPELL TO CHARACTER POPUP ──────────────────────────
 function AddSpellPopup({spell, onClose, isMobile}) {
   const [chars, setChars] = useState(loadChars());
+  const {isPro, openPaywall} = useEntitlement();
   const [step, setStep] = useState('pick'); // 'pick' | 'added'
   const [addedTo, setAddedTo] = useState(null);
 
@@ -1585,7 +1694,11 @@ function AddSpellPopup({spell, onClose, isMobile}) {
           React.createElement('button', {onClick:onClose, style:{marginTop:'8px',padding:'10px 28px',background:'var(--accent-bg)',border:'1px solid var(--accent)',borderRadius:'10px',color:'var(--accent)',fontFamily:'Inter,sans-serif',fontSize:'15px',fontWeight:600,cursor:'pointer'}}, 'Done')
         )
       : React.createElement('div', {style:{flex:1,overflowY:'auto'}},
-          chars.length === 0
+          needsActiveChoice(chars, isPro)
+            ? React.createElement('div', {style:{padding:'12px 16px'}}, React.createElement(ChooseActiveCharacter, {key:'one', chars, onChosen:setChars}))
+            : needsReplacement(chars, isPro)
+            ? React.createElement('div', {style:{padding:'12px 16px'}}, React.createElement(ReplaceActiveCharacter, {key:'next', chars, onChosen:setChars}))
+            : chars.length === 0
             ? React.createElement('div', {style:{padding:'32px 20px',textAlign:'center',color:'var(--text3)'}},
                 React.createElement('div', {style:{fontSize:'14px',marginBottom:'12px'}}, 'No characters yet.'),
                 React.createElement('div', {style:{fontSize:'13px',color:'var(--text3)'}}, 'Create a character first in the Characters tab.')
@@ -1593,16 +1706,19 @@ function AddSpellPopup({spell, onClose, isMobile}) {
             : React.createElement('div', null,
                 React.createElement('div', {style:{padding:'10px 16px 4px',fontSize:'12px',fontWeight:600,letterSpacing:'0.08em',color:'var(--text3)',textTransform:'uppercase'}}, 'Your Characters'),
                 chars.map(c => {
-                  const alreadyKnown = (c.knownSpells||[]).includes(spell.name);
+                  const frozen = isFrozen(c, isPro);
+                  const alreadyKnown = !frozen && (c.knownSpells||[]).includes(spell.name);
                   return React.createElement('div', {key:c.id,
-                    onClick:()=>!alreadyKnown&&addToChar(c),
-                    style:{display:'flex',alignItems:'center',gap:'14px',padding:'14px 16px',borderBottom:'1px solid var(--border)',cursor:alreadyKnown?'default':'pointer',opacity:alreadyKnown?0.5:1}},
+                    onClick:()=>frozen?openPaywall('frozen'):!alreadyKnown&&addToChar(c),
+                    style:{display:'flex',alignItems:'center',gap:'14px',padding:'14px 16px',borderBottom:'1px solid var(--border)',cursor:alreadyKnown?'default':'pointer',opacity:alreadyKnown||frozen?0.5:1,filter:frozen?'grayscale(1)':undefined}},
                     React.createElement('div', {style:{width:'40px',height:'40px',borderRadius:'50%',background:'var(--accent-bg)',border:'2px solid var(--accent2)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:'17px',fontWeight:700,color:'var(--accent)',flexShrink:0}}, c.name.charAt(0).toUpperCase()),
                     React.createElement('div', {style:{flex:1,minWidth:0}},
                       React.createElement('div', {style:{fontSize:'15px',fontWeight:600,color:'var(--text)'}} , c.name),
                       React.createElement('div', {style:{fontSize:'13px',color:'var(--text3)',marginTop:'2px'}}, c.classes.join(', ') + (c.totalLevel > 0 ? ' · Level '+c.totalLevel : ''))
                     ),
-                    alreadyKnown
+                    frozen
+                      ? React.createElement('span', {className:'frozen-tag'}, 'Frozen')
+                      : alreadyKnown
                       ? React.createElement('span', {style:{fontSize:'12px',color:'var(--text3)'}}, 'Already known')
                       : React.createElement('span', {style:{fontSize:'20px',color:'var(--accent)'}}, '+')
                   );
@@ -1707,7 +1823,26 @@ function useAuthState(){
   useEffect(()=>{
     const auth=fbAuth();
     if(!auth){ setState({user:null,ready:true}); return; }
-    return auth.onAuthStateChanged(user=>setState({user,ready:true}));
+    const stop=auth.onAuthStateChanged(user=>setState({user,ready:true}));
+    // The email link is usually opened in another tab or app, so check again on return.
+    let checking=false;
+    const recheck=async()=>{
+      const user=auth.currentUser;
+      if(checking||document.visibilityState==='hidden'||!user||user.emailVerified) return;
+      checking=true;
+      try{ await user.reload(); if(user.emailVerified&&auth.currentUser===user) setState({user,ready:true}); }
+      catch{}
+      finally{ checking=false; }
+    };
+    document.addEventListener('visibilitychange',recheck);
+    window.addEventListener('focus',recheck);
+    window.addEventListener('pageshow',recheck);
+    return ()=>{
+      stop();
+      document.removeEventListener('visibilitychange',recheck);
+      window.removeEventListener('focus',recheck);
+      window.removeEventListener('pageshow',recheck);
+    };
   },[]);
   return state;
 }
@@ -1820,7 +1955,7 @@ function AccountSection({section}) {
     rows.push(React.createElement('div',{key:'me',className:'settings-action',style:{cursor:'default'}},
       appIcon('account',21),
       React.createElement('span',null,user.displayName||user.email||'Signed in',
-        React.createElement('small',null,[user.displayName&&user.email,isPro?'Pro member':'Free plan'].filter(Boolean).join(' · ')),
+        React.createElement('small',null,[user.displayName&&user.email,user.emailVerified&&'Email verified',isPro?'Pro member':'Free plan'].filter(Boolean).join(' · ')),
         isPro&&React.createElement('small',null,'Cloud sync is coming soon. Your data is saved on this device.'))));
     if(needsVerify) rows.push(React.createElement(SettingsAction,{key:'verify',icon:'contact',label:'Verify your email',disabled:busy,
       description:verifyNote||'We emailed you a link (check spam too). Tap to resend, or tap after verifying.',onClick:resendVerification}));
@@ -2828,7 +2963,7 @@ const TEXT_SIZES = [['auto','Auto','10 to 8 pt'],['small','Small','8 pt'],['medi
 const CARD_LAYOUTS = [['full','Full Text'],['compact','Compact'],['notes','+ Note Lines']];
 
 function PrintCardsModal({ onClose }) {
-  const allSpells=useMemo(()=>[...SPELLS_DATA,...loadHomebrewSpells().map(sp=>({...sp,isHomebrew:true}))],[]);
+  const allSpells=useMemo(()=>[...SPELLS_DATA,...loadHomebrewSpells().filter(sp=>!sp.frozen).map(sp=>({...sp,isHomebrew:true}))],[]);
   const {isPro,openPaywall}=useEntitlement();
   const saved = useMemo(loadPrintSettings,[]);
   const isMobile = window.innerWidth < 700;
@@ -3360,12 +3495,15 @@ function HomebrewPage({onClose}) {
   useEffect(()=>{ if(selectedSpell){ return pushBack(()=>setSelectedSpell(null)); } },[selectedSpell]);
 
   const {isPro,openPaywall}=useEntitlement();
-  const hbRoom=isPro?Infinity:Math.max(0,FREE_LIMITS.homebrew-spells.length);
+  useEffect(()=>{ const f=()=>setSpells(loadHomebrewSpells()); window.addEventListener('tov-homebrew-changed',f); return ()=>window.removeEventListener('tov-homebrew-changed',f); },[]);
+  const mustChoose=needsHomebrewChoice(spells,isPro);
+  const hbRoom=isPro?Infinity:Math.max(0,FREE_LIMITS.homebrew-activeCount(spells));
+  const unfreezeSpell=id=>saveHomebrewSpells(spells.map(s=>s.id===id?thaw(s):s));
   const atHbLimit=hbRoom===0;
   const openNew=()=>{ if(atHbLimit){ openPaywall('homebrew'); return; } setEditingSpell(null); setShowForm(true); };
   const openEdit=spell=>{ setEditingSpell(spell); setShowForm(true); };
   const closeForm=()=>{ setShowForm(false); setEditingSpell(null); };
-  const openDetail=spell=>setSelectedSpell(spell);
+  const openDetail=spell=>isFrozen(spell,isPro)?openPaywall('frozen'):setSelectedSpell(spell);
   const closeDetail=()=>setSelectedSpell(null);
 
   const handleSaveSpell=spell=>{
@@ -3380,7 +3518,8 @@ function HomebrewPage({onClose}) {
 
   const handleDelete=id=>{
     const sp=spells.find(s=>s.id===id);
-    if(!window.confirm('Delete this spell? It will also be removed from any characters that have it.')) return;
+    const opensPlace=sp&&!isFrozen(sp,isPro)&&spells.some(s=>isFrozen(s,isPro));
+    if(!window.confirm('Delete this spell? It will also be removed from any characters that have it.'+(opensPlace?' You can then create a new spell or unfreeze one.':''))) return;
     const next=spells.filter(s=>s.id!==id);
     setSpells(next); saveHomebrewSpells(next);
     if(sp&&sp.name&&!SPELLS_DATA.some(s=>s.name===sp.name)&&!next.some(s=>s.name===sp.name)) replaceSpellInCharacters(sp.name,null);
@@ -3460,12 +3599,14 @@ function HomebrewPage({onClose}) {
       React.createElement('input',{type:'checkbox',role:'switch',checked:hbInList,onChange:e=>{setHbInList(e.target.checked);saveHbInList(e.target.checked);},style:{accentColor:'var(--accent)',width:'22px',height:'22px',cursor:'pointer',flexShrink:0}})
     ),
     // Action row — only when spells exist
-    spells.length>0&&React.createElement('div',{className:'homebrew-action-row'},
+    spells.length>0&&!mustChoose&&React.createElement('div',{className:'homebrew-action-row'},
       React.createElement('button',{className:'add-char-btn',onClick:openNew},'+ New Custom Spell',atHbLimit&&React.createElement(ProBadge))
     ),
     // Body
     React.createElement('div',{className:'homebrew-body'},
-      spells.length===0
+      mustChoose
+        ? React.createElement('div',{style:{padding:'12px 16px'}},React.createElement(ChooseActiveHomebrew,{spells}))
+        : spells.length===0
         ? React.createElement('div',{className:'chars-empty'},
             React.createElement('div',{className:'chars-empty-icon',style:{fontSize:'64px',opacity:0.18}},scrollPlusSvg),
             React.createElement('div',{className:'chars-empty-text'},'No homebrew spells yet'),
@@ -3473,8 +3614,8 @@ function HomebrewPage({onClose}) {
             React.createElement('button',{className:'add-char-btn',style:{marginTop:'8px'},onClick:openNew},'+ New Custom Spell')
           )
         : React.createElement('div',{style:{padding:'16px'}},
-            spells.map(s=>React.createElement('div',{key:s.id,className:'hb-spell-row',onClick:()=>openDetail(s)},
-              React.createElement('button',{className:'add-spell-btn','aria-label':'Add '+(s.name||'spell')+' to a character',style:{marginRight:'10px'},onClick:e=>{e.stopPropagation();setAddTarget({...s,isHomebrew:true});}},'+'),
+            spells.map(s=>React.createElement('div',{key:s.id,className:`hb-spell-row${isFrozen(s,isPro)?' frozen':''}`,onClick:()=>openDetail(s)},
+              !isFrozen(s,isPro)&&React.createElement('button',{className:'add-spell-btn','aria-label':'Add '+(s.name||'spell')+' to a character',style:{marginRight:'10px'},onClick:e=>{e.stopPropagation();setAddTarget({...s,isHomebrew:true});}},'+'),
               React.createElement('div',{className:'hb-spell-info'},
                 React.createElement('div',{className:'hb-spell-name'},s.name||'Unnamed Spell'),
                 React.createElement('div',{className:'hb-spell-meta'},
@@ -3482,7 +3623,10 @@ function HomebrewPage({onClose}) {
                 )
               ),
               React.createElement('div',{className:'hb-spell-actions'},
-                React.createElement('button',{className:'hb-action-btn',title:'Edit spell',onClick:e=>{e.stopPropagation();openEdit(s);}},editSvg),
+                isFrozen(s,isPro)&&(hbRoom>0
+                  ? React.createElement('button',{type:'button',className:'add-char-btn','aria-label':`Unfreeze ${s.name}`,onClick:e=>{e.stopPropagation();unfreezeSpell(s.id);}},'Unfreeze')
+                  : React.createElement('span',{className:'frozen-tag'},'Frozen')),
+                !isFrozen(s,isPro)&&React.createElement('button',{className:'hb-action-btn',title:'Edit spell',onClick:e=>{e.stopPropagation();openEdit(s);}},editSvg),
                 React.createElement('button',{className:'hb-action-btn danger',title:'Delete spell',onClick:e=>{e.stopPropagation();handleDelete(s.id);}},deleteSvg)
               )
             ))
@@ -3536,6 +3680,7 @@ function App() {
   const [showHomebrew,setShowHomebrew]=useState(false);
   const [devMode]=useState(loadDevMode);
   const [isPro,setIsPro]=useState(()=>{ const v=loadDevMode()?loadDevPro():null; return v===null?DEFAULT_PRO:v; });
+  useEffect(()=>{ if(isPro) unfreezeAll(); },[isPro]);
   const [paywallReason,setPaywallReason]=useState(null);
   const [launchOffer,setLaunchOffer]=useState(false);
   const dismissSplash=()=>{ setShowSplash(false); if(!isPro&&!loadHideLaunchOffer()) setLaunchOffer(true); };

@@ -281,6 +281,8 @@ body:not(.light) .spell-higher-label { color: #6a9fd4; }
 /* Character card */
 .char-card { background: var(--bg2); border: 1px solid var(--border2); border-radius: var(--r-lg); padding: 14px 16px; margin-bottom: 10px; cursor: pointer; transition: background 0.1s; display: flex; align-items: center; gap: 14px; -webkit-tap-highlight-color: transparent; }
 @media (hover: hover) { .char-card:hover { background: var(--bg3); } }
+.char-card.frozen .char-avatar, .char-card.frozen .char-info, .hb-spell-row.frozen .hb-spell-info, .spell-row.frozen .spell-info { opacity: 0.45; filter: grayscale(1); }
+.frozen-tag { flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--text2); border: 1px solid var(--border2); border-radius: 6px; padding: 3px 7px; }
 .char-avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--accent-bg); border: 2px solid var(--accent2); display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: var(--accent); flex-shrink: 0; }
 .char-info { flex: 1; min-width: 0; }
 .char-name { font-size: 16px; font-weight: 600; color: var(--text); }
