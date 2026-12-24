@@ -1982,6 +1982,9 @@ function SignInModal({onClose}){
   const [showPw,setShowPw]=useState(false);
   useEffect(()=>pushBack(onClose),[]);
   const creating=mode==='create';
+  const forgetting=mode==='forgot';
+  const [sentTo,setSentTo]=useState('');
+  const goTo=m=>{ setMode(m); setConfirm(''); setPassword(''); setNotice(null); };
   const reveal={shown:showPw,toggle:()=>setShowPw(v=>!v)};
   const switchMode=()=>{ setMode(creating?'signin':'create'); setConfirm(''); setNotice(null); };
   const run=async fn=>{
@@ -2007,23 +2010,43 @@ function SignInModal({onClose}){
   };
   const google=()=>run(async()=>{ await signInWithGoogle(); onClose(); });
   const apple=()=>setNotice({error:false,text:'Sign in with Apple is coming with the iPhone app.'});
-  const forgot=()=>run(async()=>{
-    if(!email.trim()) throw {code:'auth/missing-email'};
-    await auth().sendPasswordResetEmail(email.trim(),authActionSettings());
-    setNotice({error:false,text:'If an account exists for that email, a password reset link is on its way.'});
-  });
+  const sendReset=e=>{
+    e.preventDefault();
+    run(async()=>{
+      const to=email.trim();
+      if(!to) throw {code:'auth/missing-email'};
+      // Say the same thing whether or not the account exists, so nobody can probe for emails.
+      try{ await auth().sendPasswordResetEmail(to,authActionSettings()); }
+      catch(err){ if(!err||err.code!=='auth/user-not-found') throw err; }
+      setSentTo(to);
+    });
+  };
   const font='Inter,sans-serif';
   const provider=(label,onClick)=>React.createElement('button',{type:'button',onClick,disabled:busy,
     style:{width:'100%',padding:'12px',borderRadius:'10px',border:'1px solid var(--border2)',background:'var(--bg3)',color:'var(--text)',fontSize:'15px',fontWeight:600,fontFamily:font,cursor:busy?'default':'pointer',opacity:busy?0.6:1}},label);
   const field=(label,props,rv)=>authField(label,{...props,disabled:busy},rv);
   const link=(text,onClick)=>React.createElement('button',{type:'button',onClick,disabled:busy,
     style:{background:'none',border:0,padding:'4px',color:'var(--accent)',fontSize:'14px',fontWeight:600,fontFamily:font,cursor:'pointer'}},text);
+  if(sentTo) return React.createElement('div',{style:{position:'fixed',inset:0,zIndex:9000,background:'rgba(0,0,0,0.75)',display:'flex',alignItems:'center',justifyContent:'center',padding:'20px',boxSizing:'border-box'}},
+    React.createElement('div',{role:'alertdialog','aria-modal':'true','aria-labelledby':'reset-sent-title','aria-describedby':'reset-sent-text',
+      style:{width:'100%',maxWidth:'380px',background:'var(--bg2)',borderRadius:'18px',padding:'28px 24px 24px',border:'2px solid var(--accent)',boxSizing:'border-box',textAlign:'center',fontFamily:font}},
+      React.createElement('svg',{'aria-hidden':true,width:56,height:56,viewBox:'0 0 24 24',fill:'none',stroke:'var(--accent)',strokeWidth:1.6,strokeLinecap:'round',strokeLinejoin:'round'},
+        React.createElement('rect',{x:2,y:4,width:20,height:16,rx:2}),React.createElement('path',{d:'M2.5 6l9.5 7 9.5-7'})),
+      React.createElement('div',{id:'reset-sent-title',style:{fontFamily:"'Cinzel',serif",fontSize:'24px',fontWeight:600,color:'var(--text)',margin:'12px 0 10px'}},'Check Your Email'),
+      React.createElement('div',{id:'reset-sent-text',style:{fontSize:'15px',color:'var(--text2)',lineHeight:1.55,marginBottom:'20px'}},
+        'If an account exists for ',React.createElement('strong',{style:{color:'var(--text)',overflowWrap:'anywhere'}},sentTo),', we sent a link to reset your password. If you don\'t see it, check your spam folder.'),
+      React.createElement('button',{type:'button',autoFocus:true,onClick:()=>{setSentTo('');goTo('signin');},
+        style:{width:'100%',padding:'13px',borderRadius:'10px',border:'1px solid var(--accent)',background:'var(--accent)',color:'var(--bg2)',fontSize:'16px',fontWeight:700,fontFamily:font,cursor:'pointer'}},'OK')));
   return React.createElement('div',{onClick:onClose,style:{position:'fixed',inset:0,zIndex:9000,background:'rgba(0,0,0,0.7)',display:'flex',alignItems:'flex-end',justifyContent:'center'}},
-    React.createElement('div',{role:'dialog','aria-modal':'true','aria-label':creating?'Create Account':'Sign In',onClick:e=>e.stopPropagation(),
+    React.createElement('div',{role:'dialog','aria-modal':'true','aria-label':forgetting?'Reset Password':creating?'Create Account':'Sign In',onClick:e=>e.stopPropagation(),
       style:{width:'100%',maxWidth:'480px',background:'var(--bg2)',borderRadius:'20px 20px 0 0',padding:'24px 24px calc(24px + env(safe-area-inset-bottom, 0px))',maxHeight:'90vh',overflowY:'auto',border:'1px solid var(--border2)',boxSizing:'border-box'}},
       React.createElement('div',{style:{width:'36px',height:'4px',background:'var(--border2)',borderRadius:'2px',margin:'0 auto 18px'}}),
-      React.createElement('div',{style:{fontFamily:"'Cinzel',serif",fontSize:'22px',fontWeight:600,color:'var(--text)',textAlign:'center'}},creating?'Create Account':'Sign In'),
-      React.createElement('div',{style:{fontSize:'13px',color:'var(--text3)',textAlign:'center',margin:'6px 0 18px'}},'Accounts are for Pro cloud backup and sync.'),
+      React.createElement('div',{style:{fontFamily:"'Cinzel',serif",fontSize:'22px',fontWeight:600,color:'var(--text)',textAlign:'center'}},forgetting?'Reset Password':creating?'Create Account':'Sign In'),
+      React.createElement('div',{style:{fontSize:'13px',color:'var(--text3)',textAlign:'center',margin:'6px 0 18px'}},forgetting?"Enter your email and we'll send you a link to choose a new password.":'Accounts are for Pro cloud backup and sync.'),
+      forgetting?React.createElement('form',{key:'forgot',onSubmit:sendReset,style:{display:'flex',flexDirection:'column',gap:'12px'}},
+        field('Email',{type:'email',autoComplete:'email',value:email,onChange:e=>setEmail(e.target.value)}),
+        authButton(busy?'Sending…':'Send Reset Link',busy)
+      ):React.createElement(React.Fragment,{key:'account'},
       React.createElement('div',{style:{display:'flex',flexDirection:'column',gap:'10px'}},
         provider('Continue with Apple',apple),
         provider('Continue with Google',google)
@@ -2036,11 +2059,11 @@ function SignInModal({onClose}){
         field('Password',{type:'password',autoComplete:creating?'new-password':'current-password',minLength:creating?6:undefined,value:password,onChange:e=>setPassword(e.target.value)},reveal),
         creating&&field('Confirm password',{type:'password',autoComplete:'new-password',value:confirm,onChange:e=>setConfirm(e.target.value)},reveal),
         authButton(busy?'Please wait…':(creating?'Create Account':'Sign In'),busy)
-      ),
+      )),
       notice&&React.createElement('div',{role:notice.error?'alert':'status',style:{marginTop:'12px',fontSize:'13px',color:notice.error?'#c04040':'var(--text2)',textAlign:'center',lineHeight:1.5}},notice.text),
-      React.createElement('div',{style:{textAlign:'center',marginTop:'10px'}},
-        !creating&&link('Forgot password?',forgot)),
-      React.createElement('div',{style:{textAlign:'center',marginTop:'6px',fontSize:'14px',color:'var(--text2)'}},
+      forgetting&&React.createElement('div',{style:{textAlign:'center',marginTop:'12px'}},link('Back to Sign In',()=>goTo('signin'))),
+      mode==='signin'&&React.createElement('div',{style:{textAlign:'center',marginTop:'10px'}},link('Forgot password?',()=>goTo('forgot'))),
+      !forgetting&&React.createElement('div',{style:{textAlign:'center',marginTop:'6px',fontSize:'14px',color:'var(--text2)'}},
         creating?'Already have an account? ':'Don\'t have an account? ',
         link(creating?'Sign in':'Create one',switchMode))
     )
