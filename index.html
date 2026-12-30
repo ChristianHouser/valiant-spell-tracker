@@ -29,7 +29,7 @@ body.light {
   --accent: #8a6020; --accent2: #6a4810; --accent-bg: rgba(138,96,32,0.1);
   --arcane: #5548b8; --divine: #895c0c; --primordial: #2a7a40; --wyrd: #882888;
 }
-/* Test only: light mode using the email palette from branding/verification.html */
+/* Test themes using the email palettes from branding/verification.html */
 body.light.email-light {
   --bg: #eef1f8; --bg2: #ffffff; --bg3: #f4f6fb; --bg4: #e4e9f4;
   --border: #dce2ef; --border2: #cdd5e6;
@@ -37,36 +37,64 @@ body.light.email-light {
   --accent: #193989; --accent2: #122961; --accent-bg: rgba(25,57,137,0.1);
   --arcane: #4d43a8; --divine: #8a6a12; --primordial: #2a7a40; --wyrd: #882888;
 }
+body.email-dark {
+  --bg: #0b1226; --bg2: #131d3a; --bg3: #1c2850; --bg4: #24325c;
+  --border: rgba(255,255,255,0.08); --border2: #33406b;
+  --text: #eaeefa; --text2: #b0bad6; --text3: #b0bad6;
+  --accent: #ffda78; --accent2: #edbd58; --accent-bg: rgba(255,218,120,0.14);
+  --arcane: #b7adff; --divine: #ffda78; --primordial: #7dcea0; --wyrd: #e3a0dc;
+}
 body.email-light .m-header,
-body.email-light .d-header {
+body.email-light .d-header,
+body.email-dark .m-header,
+body.email-dark .d-header {
   background: #193989;
   border-bottom: 3px solid #edbd58;
 }
 body.email-light .m-header .logo,
-body.email-light .d-header .logo {
+body.email-light .d-header .logo,
+body.email-dark .m-header .logo,
+body.email-dark .d-header .logo {
   color: #ffe296;
   font-family: Georgia, 'Times New Roman', serif;
 }
 body.email-light .m-header .logo small,
 body.email-light .d-header .logo small,
-body.email-light .m-header span { color: #d5def5; }
+body.email-dark .m-header .logo small,
+body.email-dark .d-header .logo small { color: #d5def5; }
 body.email-light .m-header .icon-btn,
-body.email-light .d-header .icon-btn {
+body.email-light .d-header .icon-btn,
+body.email-dark .m-header .icon-btn,
+body.email-dark .d-header .icon-btn,
+body.email-light .d-header .icon-btn.on,
+body.email-dark .d-header .icon-btn.on {
   background: rgba(255,255,255,0.1);
   border-color: rgba(255,226,150,0.35);
   color: #ffe296;
 }
+body.email-light .header-count,
+body.email-dark .header-count,
+body.email-light .d-tab-btn,
+body.email-dark .d-tab-btn { color: #d5def5; }
+body.email-light .d-tab-btn.active,
+body.email-dark .d-tab-btn.active { color: #ffe296; border-bottom-color: #edbd58; }
+body.light.email-light .spell-field-label,
+body.light.email-light .spell-flavor,
+body.light.email-light .spell-bullet-dot,
+body.light.email-light .spell-higher-label { color: #122961; }
+body:not(.light).email-dark .spell-field-label,
+body:not(.light).email-dark .spell-flavor,
+body:not(.light).email-dark .spell-bullet-dot,
+body:not(.light).email-dark .spell-higher-label { color: #ffda78; }
 body.email-light .spell-detail-header,
-body.email-light .spell-field-label,
-body.email-light .spell-flavor,
-body.email-light .spell-bullet-dot,
-body.email-light .spell-higher-label { color: #122961; }
-body.email-light .spell-detail-header { background: #193989; color: #fff; }
-body.email-light button[type="submit"] {
+body.email-dark .spell-detail-header { background: #193989; color: #fff; }
+body.email-light button[type="submit"],
+body.email-dark button[type="submit"] {
   background: #ffda78 !important;
   border-color: #edbd58 !important;
   color: #102554 !important;
 }
+body.email-dark .theme-option.on { color: #102554; }
 body {
   font-family: 'Inter', sans-serif;
   background: var(--bg); color: var(--text);
@@ -212,6 +240,9 @@ body:not(.light) .spell-higher-label { color: #6a9fd4; }
 .mobile-layout { display: flex; flex-direction: column; background: var(--bg); min-height: 100dvh; }
 .m-header { position: fixed; top: 0; left: 0; right: 0; height: 56px; background: var(--bg2); border-bottom: 1px solid var(--border2); display: flex; align-items: center; padding: 0 16px; gap: 10px; z-index: 200; }
 .m-header .logo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.header-count { font-size: 12px; color: var(--text3); white-space: nowrap; flex-shrink: 0; }
+.header-count.desktop { font-size: 13px; margin-left: auto; }
+.icon-btn.on { color: var(--accent); }
 .m-searchbar { position: fixed; top: 56px; left: 0; right: 0; background: var(--bg2); border-bottom: 1px solid var(--border); padding: 10px 16px; z-index: 190; display: flex; align-items: center; gap: 8px; }
 .m-scroll { margin-top: 113px; overflow-y: auto; height: calc(100dvh - 113px - var(--tab-total)); -webkit-overflow-scrolling: touch; background: var(--bg); }
 .m-scroll .level-header { position: sticky; top: 0; z-index: 5; }
@@ -276,7 +307,10 @@ body:not(.light) .spell-higher-label { color: #6a9fd4; }
 .settings-heading { padding: 18px 16px 6px; font-size: 11px; font-weight: 700; color: var(--text3); letter-spacing: 0.1em; text-transform: uppercase; }
 .settings-desktop .settings-heading { padding: 14px 16px 10px; font-size: 13px; letter-spacing: 0.06em; border-bottom: 1px solid var(--border2); }
 .settings-appearance, .settings-action { display: flex; width: 100%; align-items: center; gap: 12px; padding: 14px 16px; background: transparent; border: 0; border-bottom: 1px solid var(--border); color: var(--text); font: 600 15px 'Inter', sans-serif; text-align: left; }
-.settings-appearance { justify-content: space-between; flex-wrap: wrap; }
+.settings-appearance { justify-content: space-between; flex-wrap: wrap; align-items: stretch; }
+.theme-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; margin-top: 10px; }
+.theme-option { border: 1px solid var(--border2); border-radius: 8px; padding: 9px 8px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: 'Inter', sans-serif; background: var(--bg3); color: var(--text2); }
+.theme-option.on { background: var(--accent); border-color: var(--accent); color: var(--bg2); }
 .settings-action { cursor: pointer; text-decoration: none; overflow-wrap: anywhere; }
 .settings-action svg { flex-shrink: 0; color: var(--accent); }
 .settings-action:disabled { cursor: default; color: var(--text2); }
@@ -429,7 +463,7 @@ let SPELLS_DATA = [{"name":"Acid Splash","level":0,"circle":"Cantrip","tradition
 <script src="vendor/react-dom.production.min.js"></script>
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
-<script src="vendor/storage-boot.js?v=email-light-preview"></script>
+<script src="vendor/storage-boot.js?v=theme-compare-4"></script>
 
 </body>
 </html>

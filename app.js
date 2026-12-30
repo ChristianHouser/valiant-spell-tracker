@@ -1770,17 +1770,36 @@ function SplashScreen({onDismiss}) {
 // ══════════════════════════════════════════════════════════════
 // SETTINGS PAGE
 // ══════════════════════════════════════════════════════════════
-const THEME_MODES=[['system','System'],['light','Light'],['dark','Dark']];
+const THEME_MODES=[['light','Current Light'],['dark','Current Dark'],['test-light','Test Light'],['test-dark','Test Dark']];
+const THEME_LABELS={system:'System',light:'Current Light',dark:'Current Dark','test-light':'Test Light','test-dark':'Test Dark'};
+function themePreviewParam(){
+  try{ return new URLSearchParams(location.search).get('preview'); }catch{ return null; }
+}
+function isThemeComparePreview(){
+  const preview=themePreviewParam();
+  return preview==='email-light'||preview==='email-dark';
+}
 function loadThemeMode(){
-  try{ const v=localStorage.getItem('tov_theme'); return THEME_MODES.some(([id])=>id===v)?v:'system'; }catch{ return 'system'; }
+  try{
+    const preview=themePreviewParam();
+    const v=localStorage.getItem('tov_theme');
+    const started=localStorage.getItem('tov_theme_compare');
+    if((preview==='email-light'||preview==='email-dark') && started!=='1'){
+      const start=preview==='email-dark'?'test-dark':'test-light';
+      localStorage.setItem('tov_theme_compare','1');
+      localStorage.setItem('tov_theme',start);
+      return start;
+    }
+    return THEME_MODES.some(([id])=>id===v)||v==='system'?v:'system';
+  }catch{ return 'system'; }
 }
 function saveThemeMode(mode){ try{ localStorage.setItem('tov_theme',mode); }catch{} }
 function ThemePicker({mode,setMode}){
-  return React.createElement('div',{role:'radiogroup','aria-label':'Appearance',style:{display:'flex',background:'var(--bg3)',border:'1px solid var(--border2)',borderRadius:'10px',padding:'3px',gap:'2px',flexShrink:0}},
+  const systemDark=!window.matchMedia||window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const selected=mode==='system'?(systemDark?'dark':'light'):mode;
+  return React.createElement('div',{className:'theme-picker',role:'radiogroup','aria-label':'Appearance'},
     THEME_MODES.map(([id,label])=>React.createElement('button',{
-      key:id,type:'button',role:'radio','aria-checked':mode===id,onClick:()=>setMode(id),
-      style:{border:'none',borderRadius:'7px',padding:'6px 11px',fontSize:'13px',fontWeight:600,cursor:'pointer',fontFamily:'Inter,sans-serif',
-        background:mode===id?'var(--accent)':'transparent',color:mode===id?'var(--bg2)':'var(--text2)',transition:'background 0.15s,color 0.15s'}
+      key:id,type:'button',role:'radio','aria-checked':selected===id,className:'theme-option'+(selected===id?' on':''),onClick:()=>setMode(id)
     },label))
   );
 }
@@ -2146,7 +2165,7 @@ function SettingsPage({themeMode,setThemeMode,onShowAbout,onShowTutorial,desktop
     React.createElement(AccountSection,{section}),
     section('Display'),
     React.createElement('div',{className:'settings-appearance'},
-      React.createElement('span',null,'Appearance',React.createElement('small',null,themeMode==='system'?'Matches your device':'Always '+themeMode)),
+      React.createElement('span',null,'Appearance',React.createElement('small',null,themeMode==='system'?'Matches your device':THEME_LABELS[themeMode]||themeMode)),
       React.createElement(ThemePicker,{mode:themeMode,setMode:setThemeMode})
     ),
     React.createElement(DevProToggle),
@@ -2256,7 +2275,7 @@ function MobileApp({dark,themeMode,setThemeMode,search,setSearch,filters,setFilt
   return React.createElement('div',{className:'mobile-layout'},
     React.createElement('header',{className:'m-header'},
       React.createElement('div',{className:'logo',ref:logoRef},'Valiant Spell Tracker',React.createElement('small',null,'')),
-      tab==='spells'&&React.createElement('span',{style:{fontSize:'12px',color:'var(--text3)',whiteSpace:'nowrap',flexShrink:0}},`${filtered.length} / ${spellPool.length}`),
+      tab==='spells'&&React.createElement('span',{className:'header-count'},`${filtered.length} / ${spellPool.length}`),
       tab==='spells'&&React.createElement('div',{className:'filter-badge-wrap'},
         React.createElement('button',{className:'icon-btn','aria-label':'Filters',onClick:()=>setFilterOpen(o=>!o)},
           appIcon('filter',18,2)
@@ -2391,7 +2410,7 @@ function DesktopApp({dark,themeMode,setThemeMode,search,setSearch,filters,setFil
   const spellPool=useSpellPool();
   const [selected,setSelected]=useState(null);
   const [addSpellTarget,setAddSpellTarget]=useState(null);
-  const [showSettings,setShowSettings]=useState(false);
+  const [showSettings,setShowSettings]=useState(()=>isThemeComparePreview());
   const [showAbout,setShowAbout]=useState(false);
   const [sidebarW,setSidebarW]=useState(()=>parseInt(localStorage.getItem('tov_sidebarW')||'360'));
   const [detailW,setDetailW]=useState(()=>parseInt(localStorage.getItem('tov_detailW')||'360'));
@@ -2424,18 +2443,18 @@ function DesktopApp({dark,themeMode,setThemeMode,search,setSearch,filters,setFil
         React.createElement('button',{className:`d-tab-btn${tab==='spells'?' active':''}`,onClick:()=>navigateToTab('spells')},'✦ Spells'),
         React.createElement('button',{className:`d-tab-btn${tab==='characters'?' active':''}`,onClick:()=>navigateToTab('characters')},appIcon('characters',18),'Characters')
       ),
-      tab==='spells'&&React.createElement('span',{style:{fontSize:'13px',color:'var(--text3)',marginLeft:'auto'}},`${filtered.length} / ${spellPool.length} spells`),
+      tab==='spells'&&React.createElement('span',{className:'header-count desktop'},`${filtered.length} / ${spellPool.length} spells`),
       React.createElement('div',{style:{display:'flex',alignItems:'center',gap:'4px',marginLeft:'8px'}},
-        tab==='spells'&&hideSidebar&&React.createElement('button',{className:'icon-btn',title:activeCount>0?`Filters (${activeCount})`:'Filters',onClick:()=>setFilterDropdownOpen(o=>!o),style:{color:filterDropdownOpen||activeCount>0?'var(--accent)':'var(--text2)'}},
+        tab==='spells'&&hideSidebar&&React.createElement('button',{className:`icon-btn${filterDropdownOpen||activeCount>0?' on':''}`,title:activeCount>0?`Filters (${activeCount})`:'Filters',onClick:()=>setFilterDropdownOpen(o=>!o)},
           appIcon('filter',20)
         ),
-        tab==='spells'&&React.createElement('button',{className:'icon-btn',title:'Homebrew Spells',onClick:()=>setShowHomebrew(true),style:{color:'var(--text2)'}},
+        tab==='spells'&&React.createElement('button',{className:'icon-btn',title:'Homebrew Spells',onClick:()=>setShowHomebrew(true)},
           appIcon('homebrew',20)
         ),
-        tab==='spells'&&React.createElement('button',{className:'icon-btn',title:'Print Spell Cards',onClick:()=>setShowPrint(true),style:{color:'var(--text2)'}},
+        tab==='spells'&&React.createElement('button',{className:'icon-btn',title:'Print Spell Cards',onClick:()=>setShowPrint(true)},
           appIcon('print',20)
         ),
-        React.createElement('button',{className:'icon-btn',onClick:toggleSettings,title:'Settings',style:{color:'var(--text2)'}},
+        React.createElement('button',{className:'icon-btn',onClick:toggleSettings,title:'Settings'},
           appIcon('settings',20)
         )
       )
@@ -3692,14 +3711,13 @@ function App() {
     return ()=>{ if(mq.removeEventListener) mq.removeEventListener('change',onChange); else mq.removeListener(onChange); };
   },[]);
   const setThemeMode=mode=>{ setThemeModeState(mode); saveThemeMode(mode); };
-  const emailLightPreview=(()=>{ try{ return new URLSearchParams(location.search).get('preview')==='email-light'; }catch{ return false; } })();
-  const dark=emailLightPreview?false:(themeMode==='system'?systemDark:themeMode==='dark');
+  const dark=themeMode==='system'?systemDark:(themeMode==='dark'||themeMode==='test-dark');
   const [showSplash,setShowSplash]=useState(()=>!readResetLink());
   const [showTutorial,setShowTutorial]=useState(false);
   const [showPrint,setShowPrint]=useState(false);
   const [search,setSearch]=useState('');
   const [filters,setFilters]=useState({selTrad:[],selLevel:[],selSchool:[],selClass:[],selSub:[],ritual:'',selBook:[],selComp:[],selTag:[],selSave:[],selDmg:[],selConc:'',selCast:[],selRange:[],selDur:[]});
-  const [tab,setTab]=useState('spells');
+  const [tab,setTab]=useState(()=>isThemeComparePreview()?'settings':'spells');
   const [selectedCharId,setSelectedCharId]=useState(null);
   const [showHomebrew,setShowHomebrew]=useState(false);
   const [devMode]=useState(loadDevMode);
@@ -3712,7 +3730,12 @@ function App() {
   const [resetCode,setResetCode]=useState(readResetLink);
   useEffect(()=>{ if(resetCode){ try{ history.replaceState(history.state,'',location.pathname); }catch{} } },[]);
   const pro=useMemo(()=>({isPro,devMode,openPaywall:r=>setPaywallReason(r||''),openSignIn:()=>setShowSignIn(true),setDevPro:v=>{setIsPro(v);saveDevPro(v);}}),[isPro,devMode]);
-  useEffect(()=>{ document.body.classList.toggle('light',!dark); document.body.classList.toggle('email-light',emailLightPreview); document.documentElement.style.colorScheme=dark?'dark':'light'; },[dark,emailLightPreview]);
+  useEffect(()=>{
+    document.body.classList.toggle('light',!dark);
+    document.body.classList.toggle('email-light',themeMode==='test-light');
+    document.body.classList.toggle('email-dark',themeMode==='test-dark');
+    document.documentElement.style.colorScheme=dark?'dark':'light';
+  },[dark,themeMode]);
   const filtered=useFiltered(search,filters,isPro);
   const [isDesktop,setIsDesktop]=useState(()=>!!(window.matchMedia&&window.matchMedia('(min-width: 768px)').matches));
   useEffect(()=>{
