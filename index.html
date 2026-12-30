@@ -29,6 +29,44 @@ body.light {
   --accent: #8a6020; --accent2: #6a4810; --accent-bg: rgba(138,96,32,0.1);
   --arcane: #5548b8; --divine: #895c0c; --primordial: #2a7a40; --wyrd: #882888;
 }
+/* Test only: light mode using the email palette from branding/verification.html */
+body.light.email-light {
+  --bg: #eef1f8; --bg2: #ffffff; --bg3: #f4f6fb; --bg4: #e4e9f4;
+  --border: #dce2ef; --border2: #cdd5e6;
+  --text: #21304c; --text2: #495775; --text3: #5a6780;
+  --accent: #193989; --accent2: #122961; --accent-bg: rgba(25,57,137,0.1);
+  --arcane: #4d43a8; --divine: #8a6a12; --primordial: #2a7a40; --wyrd: #882888;
+}
+body.email-light .m-header,
+body.email-light .d-header {
+  background: #193989;
+  border-bottom: 3px solid #edbd58;
+}
+body.email-light .m-header .logo,
+body.email-light .d-header .logo {
+  color: #ffe296;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+body.email-light .m-header .logo small,
+body.email-light .d-header .logo small,
+body.email-light .m-header span { color: #d5def5; }
+body.email-light .m-header .icon-btn,
+body.email-light .d-header .icon-btn {
+  background: rgba(255,255,255,0.1);
+  border-color: rgba(255,226,150,0.35);
+  color: #ffe296;
+}
+body.email-light .spell-detail-header,
+body.email-light .spell-field-label,
+body.email-light .spell-flavor,
+body.email-light .spell-bullet-dot,
+body.email-light .spell-higher-label { color: #122961; }
+body.email-light .spell-detail-header { background: #193989; color: #fff; }
+body.email-light button[type="submit"] {
+  background: #ffda78 !important;
+  border-color: #edbd58 !important;
+  color: #102554 !important;
+}
 body {
   font-family: 'Inter', sans-serif;
   background: var(--bg); color: var(--text);
@@ -391,7 +429,7 @@ let SPELLS_DATA = [{"name":"Acid Splash","level":0,"circle":"Cantrip","tradition
 <script src="vendor/react-dom.production.min.js"></script>
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
-<script src="vendor/storage-boot.js"></script>
+<script src="vendor/storage-boot.js?v=email-light-preview"></script>
 
 </body>
 </html>

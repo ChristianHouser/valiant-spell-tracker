@@ -5,7 +5,7 @@
 (function () {
   function startApp() {
     var script = document.createElement('script');
-    script.src = 'app.js';
+    script.src = 'app.js?v=email-light-preview-2';
     document.body.appendChild(script);
   }
 

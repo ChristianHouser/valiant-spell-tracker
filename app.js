@@ -3692,7 +3692,8 @@ function App() {
     return ()=>{ if(mq.removeEventListener) mq.removeEventListener('change',onChange); else mq.removeListener(onChange); };
   },[]);
   const setThemeMode=mode=>{ setThemeModeState(mode); saveThemeMode(mode); };
-  const dark=themeMode==='system'?systemDark:themeMode==='dark';
+  const emailLightPreview=(()=>{ try{ return new URLSearchParams(location.search).get('preview')==='email-light'; }catch{ return false; } })();
+  const dark=emailLightPreview?false:(themeMode==='system'?systemDark:themeMode==='dark');
   const [showSplash,setShowSplash]=useState(()=>!readResetLink());
   const [showTutorial,setShowTutorial]=useState(false);
   const [showPrint,setShowPrint]=useState(false);
@@ -3711,7 +3712,7 @@ function App() {
   const [resetCode,setResetCode]=useState(readResetLink);
   useEffect(()=>{ if(resetCode){ try{ history.replaceState(history.state,'',location.pathname); }catch{} } },[]);
   const pro=useMemo(()=>({isPro,devMode,openPaywall:r=>setPaywallReason(r||''),openSignIn:()=>setShowSignIn(true),setDevPro:v=>{setIsPro(v);saveDevPro(v);}}),[isPro,devMode]);
-  useEffect(()=>{ document.body.classList.toggle('light',!dark); document.documentElement.style.colorScheme=dark?'dark':'light'; },[dark]);
+  useEffect(()=>{ document.body.classList.toggle('light',!dark); document.body.classList.toggle('email-light',emailLightPreview); document.documentElement.style.colorScheme=dark?'dark':'light'; },[dark,emailLightPreview]);
   const filtered=useFiltered(search,filters,isPro);
   const [isDesktop,setIsDesktop]=useState(()=>!!(window.matchMedia&&window.matchMedia('(min-width: 768px)').matches));
   useEffect(()=>{
