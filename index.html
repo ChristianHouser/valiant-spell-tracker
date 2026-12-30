@@ -96,8 +96,10 @@ body.email-dark button[type="submit"] {
 }
 body.light.email-light .tab-btn.active { color: #193989; }
 body.light.email-light .tab-btn.active .tab-icon { color: #ffda78; }
-body.light.email-light { --cd-header: #193989; --cd-header-muted: rgba(25,57,137,0.55); }
-body.light.email-light .cd-tabs { border-bottom: 3px solid #edbd58; }
+body.light.email-light,
+body.email-dark { --cd-header: #193989; --cd-header-muted: rgba(25,57,137,0.55); }
+body.light.email-light .cd-tabs,
+body.email-dark .cd-tabs { border-bottom: 3px solid #edbd58; }
 body.email-dark .theme-option.on { color: #102554; }
 .cd-filter-btn { background: transparent; border: 1px solid rgba(255,255,255,0.35); border-radius: 8px; padding: 5px 8px; cursor: pointer; display: flex; align-items: center; color: rgba(255,255,255,0.7); }
 .cd-filter-btn.on { color: var(--accent); }
@@ -471,7 +473,7 @@ let SPELLS_DATA = [{"name":"Acid Splash","level":0,"circle":"Cantrip","tradition
 <script src="vendor/react-dom.production.min.js"></script>
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
-<script src="vendor/storage-boot.js?v=theme-compare-9"></script>
+<script src="vendor/storage-boot.js?v=theme-compare-10"></script>
 
 </body>
 </html>

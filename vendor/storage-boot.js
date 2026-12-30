@@ -5,7 +5,7 @@
 (function () {
   function startApp() {
     var script = document.createElement('script');
-    script.src = 'app.js?v=theme-compare-9';
+    script.src = 'app.js?v=theme-compare-10';
     document.body.appendChild(script);
   }
 
