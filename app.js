@@ -1170,7 +1170,7 @@ function CharacterDetail({character, onBack, onUpdate}) {
     const on=isRote(s.name);
     const chip=(label,active,onClick,title)=>React.createElement('button',{type:'button',title,onClick:e=>{e.stopPropagation();onClick();},
       style:{fontSize:'9px',fontWeight:600,padding:'2px 6px',borderRadius:'6px',cursor:'pointer',whiteSpace:'nowrap',fontFamily:'Inter,sans-serif',lineHeight:'1.3',flexShrink:0,
-        border:'1px solid '+(active?'rgba(255,255,255,0.6)':'var(--border2)'),background:active?'#1a3a5c':'transparent',color:active?'#fff':'var(--text2)'}},label);
+        border:'1px solid '+(active?'rgba(255,255,255,0.6)':'var(--border2)'),background:active?'var(--cd-header)':'transparent',color:active?'#fff':'var(--text2)'}},label);
     return [
       chip(on?'★ Rote':'Make Rote',on,()=>toggleRote(s.name,s.level),on?'Remove rote status':`Make this your ${CIRCLE_ORD[s.level]}-circle rote spell`),
       on&&hasSpellMastery&&chip(roteFreeUsed.includes(s.name)?'Free cast used':'Free cast ready',!roteFreeUsed.includes(s.name),()=>toggleFreeCast(s.name),'Spell Mastery: cast once at its lowest circle without a slot; resets after a short or long rest')
@@ -1255,8 +1255,8 @@ function CharacterDetail({character, onBack, onUpdate}) {
           onClick:(e)=>{e.stopPropagation();tapCircle(circle);},
           style:{width:sz,height:sz,borderRadius:'50%',cursor:'pointer',
             transition:'all 0.18s ease',flexShrink:0,
-            border:`2px solid ${filled?'#1a3a5c':isExp?'rgba(200,200,255,0.9)':'rgba(255,255,255,0.45)'}`,
-            background:filled?'#1a3a5c':'transparent'}
+            border:`2px solid ${filled?'var(--cd-header)':isExp?'rgba(200,200,255,0.9)':'rgba(255,255,255,0.45)'}`,
+            background:filled?'var(--cd-header)':'transparent'}
         });
       })
     );
@@ -1290,8 +1290,8 @@ function CharacterDetail({character, onBack, onUpdate}) {
                   key:i,className:'slot-circle',
                   style:{width:sz,height:sz,borderRadius:'50%',
                     transition:'all 0.18s ease',flexShrink:0,
-                    border:`${isExp?'3px':'2px'} solid ${filled?'#1a3a5c':isExp?'#1a3a5c':'rgba(26, 58, 92,0.55)'}`,
-                    background:filled?'#1a3a5c':'transparent'}
+                    border:`${isExp?'3px':'2px'} solid ${filled?'var(--cd-header)':isExp?'var(--cd-header)':'var(--cd-header-muted)'}`,
+                    background:filled?'var(--cd-header)':'transparent'}
                 });
               })
             )
@@ -1338,7 +1338,7 @@ function CharacterDetail({character, onBack, onUpdate}) {
           React.createElement('button',{
             onClick:(e)=>{e.stopPropagation();onToggle();},
             style:{
-              background:btnActive?'#1a3a5c':'transparent',
+              background:btnActive?'var(--cd-header)':'transparent',
               border:'1px solid '+(btnActive?'rgba(255,255,255,0.6)':'var(--border2)'),
               borderRadius:'6px',
               color:btnActive?'#fff':'var(--text2)',
@@ -1432,7 +1432,7 @@ function CharacterDetail({character, onBack, onUpdate}) {
       style:{flex:1,overflowY:'auto',WebkitOverflowScrolling:'touch',background:'var(--bg)'}},
 
       // ── BLUE HEADER (scrolls away) ──
-      React.createElement('div',{style:{background:'#1a3a5c'}},
+      React.createElement('div',{className:'cd-header',style:{background:'var(--cd-header)'}},
         // Back / name row
         React.createElement('div',{style:{display:'flex',alignItems:'center',padding:'12px 16px',gap:'12px'}},
           React.createElement('button',{onClick:onBack,style:{background:'transparent',border:'none',color:'rgba(255,255,255,0.8)',fontSize:'22px',cursor:'pointer',padding:'0 4px',lineHeight:1}},'‹'),
@@ -1500,7 +1500,7 @@ function CharacterDetail({character, onBack, onUpdate}) {
 
       // ── STICKY TAB BAR + FILTER PANEL ──
       React.createElement('div',{ref:stickyBarRef,style:{position:'sticky',top:0,zIndex:20,boxShadow:'0 2px 8px rgba(0,0,0,0.5)'}},
-        React.createElement('div',{style:{display:'flex',background:'#1a3a5c',borderTop:'1px solid rgba(255,255,255,0.1)'}},
+        React.createElement('div',{className:'cd-tabs',style:{display:'flex',background:'var(--cd-header)',borderTop:'1px solid rgba(255,255,255,0.1)'}},
           ['Known','Prepared','Class'].map(t=>React.createElement('button',{key:t,onClick:()=>setSubTab(t.toLowerCase()),style:{flex:1,padding:'12px',background:'transparent',border:'none',borderBottom:subTab===t.toLowerCase()?'2px solid #fff':'2px solid transparent',color:subTab===t.toLowerCase()?'#fff':'rgba(255,255,255,0.6)',fontSize:'14px',fontWeight:600,cursor:'pointer',fontFamily:'Inter,sans-serif'}},t))
         ),
         cdFilterOpen&&React.createElement('div',{className:'cd-filter-bar',style:{background:'var(--bg2)',borderBottom:'1px solid var(--border)',padding:'8px 12px',display:'flex',flexWrap:'wrap',gap:'6px',alignItems:'center',position:'relative'}},

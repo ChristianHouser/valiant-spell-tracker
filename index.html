@@ -11,6 +11,7 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { background: var(--bg); }
 :root {
+  --cd-header: #1a3a5c; --cd-header-muted: rgba(26,58,92,0.55);
   --field-size: 15px; --compact-field-size: 14px;
   --bg: #0f0f13; --bg2: #17171f; --bg3: #1e1e2a; --bg4: #252535;
   --border: rgba(255,255,255,0.07); --border2: rgba(255,255,255,0.14);
@@ -93,27 +94,10 @@ body.email-dark button[type="submit"] {
   border-color: #edbd58 !important;
   color: #102554 !important;
 }
-body.light.email-light .tab-btn { position: relative; }
-body.light.email-light .tab-btn.active { color: #102554; }
-body.light.email-light .tab-btn.active::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 7px;
-  transform: translateX(-50%);
-  width: 96px;
-  max-width: calc(100% - 18px);
-  height: 52px;
-  border-radius: 16px;
-  background: #ffda78;
-  border: 1.5px solid #193989;
-  box-sizing: border-box;
-}
-body.light.email-light .tab-btn .tab-icon,
-body.light.email-light .tab-btn .tab-label {
-  position: relative;
-  z-index: 1;
-}
+body.light.email-light .tab-btn.active { color: #193989; }
+body.light.email-light .tab-btn.active .tab-icon { color: #ffda78; }
+body.light.email-light { --cd-header: #193989; --cd-header-muted: rgba(25,57,137,0.55); }
+body.light.email-light .cd-tabs { border-bottom: 3px solid #edbd58; }
 body.email-dark .theme-option.on { color: #102554; }
 .cd-filter-btn { background: transparent; border: 1px solid rgba(255,255,255,0.35); border-radius: 8px; padding: 5px 8px; cursor: pointer; display: flex; align-items: center; color: rgba(255,255,255,0.7); }
 .cd-filter-btn.on { color: var(--accent); }
@@ -487,7 +471,7 @@ let SPELLS_DATA = [{"name":"Acid Splash","level":0,"circle":"Cantrip","tradition
 <script src="vendor/react-dom.production.min.js"></script>
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
-<script src="vendor/storage-boot.js?v=theme-compare-8"></script>
+<script src="vendor/storage-boot.js?v=theme-compare-9"></script>
 
 </body>
 </html>
