@@ -1287,11 +1287,8 @@ function CharacterDetail({character, onBack, onUpdate}) {
                 const filled=i<usedSlots[level-1];
                 const sz=isExp?32:16;
                 return React.createElement('div',{
-                  key:i,className:'slot-circle',
-                  style:{width:sz,height:sz,borderRadius:'50%',
-                    transition:'all 0.18s ease',flexShrink:0,
-                    border:`${isExp?'3px':'2px'} solid ${filled?'var(--cd-header)':isExp?'var(--cd-header)':'var(--cd-header-muted)'}`,
-                    background:filled?'var(--cd-header)':'transparent'}
+                  key:i,className:'slot-circle'+(filled?' filled':'')+(isExp?' expanded':''),
+                  style:{width:sz,height:sz}
                 });
               })
             )

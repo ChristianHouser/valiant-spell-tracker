@@ -149,6 +149,15 @@ body {
 .trad-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 .d-arcane { background: var(--arcane); } .d-divine { background: var(--divine); } .d-primordial { background: var(--primordial); } .d-wyrd { background: var(--wyrd); }
 .level-header { background: var(--bg3); border-top: 1px solid var(--border2); border-bottom: 1px solid var(--border2); padding: 8px 16px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 3px 6px rgba(0,0,0,0.14); position: relative; z-index: 2; }
+.level-header .slot-circle { border-radius: 50%; border: 2px solid var(--cd-header-muted); background: transparent; box-sizing: border-box; flex-shrink: 0; transition: border-color 0.18s ease, background 0.18s ease; }
+.level-header .slot-circle.expanded { border-width: 3px; border-color: var(--cd-header); }
+.level-header .slot-circle.filled { border-color: var(--cd-header); background: var(--cd-header); }
+body:not(.light) .level-header .slot-circle,
+body:not(.light) .level-header .slot-circle.expanded { border-color: #e8e6f0; }
+body:not(.light) .level-header .slot-circle.filled { border-color: #c89b4a; background: #c89b4a; }
+body.email-dark .level-header .slot-circle,
+body.email-dark .level-header .slot-circle.expanded { border-color: #d5def5; }
+body.email-dark .level-header .slot-circle.filled { border-color: #ffda78; background: #ffda78; }
 .level-header-name { font-size: 13px; font-weight: 600; color: var(--text); letter-spacing: 0.02em; }
 .level-header-count { font-size: 11px; font-weight: 600; color: var(--text); letter-spacing: 0.06em; text-transform: uppercase; }
 .level-header > .level-header-count { margin-left: auto; margin-right: 10px; }
@@ -473,7 +482,7 @@ let SPELLS_DATA = [{"name":"Acid Splash","level":0,"circle":"Cantrip","tradition
 <script src="vendor/react-dom.production.min.js"></script>
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
-<script src="vendor/storage-boot.js?v=theme-compare-10"></script>
+<script src="vendor/storage-boot.js?v=theme-compare-11"></script>
 
 </body>
 </html>
